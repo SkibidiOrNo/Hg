@@ -5,21 +5,28 @@ local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 local camera = workspace.CurrentCamera
 
+-- Clean up old GUI if re-running the script
+local oldGui = playerGui:FindFirstChild("ToolCheckGui")
+if oldGui then
+	oldGui:Destroy()
+end
+
 -- 1. Create the Main ScreenGui
 local screenGui = Instance.new("ScreenGui")
 screenGui.Name = "ToolCheckGui"
 screenGui.ResetOnSpawn = false
+screenGui.IgnoreGuiInset = true
 screenGui.Parent = playerGui
 
--- Bottom Check Inventory Button
+-- Bottom Check Inventory Button (Positioned safely above the hotbar)
 local checkButton = Instance.new("TextButton")
 checkButton.Name = "CheckInventoryButton"
-checkButton.Size = UDim2.new(0, 200, 0, 48)
-checkButton.Position = UDim2.new(0.5, -100, 0.88, 0)
+checkButton.Size = UDim2.new(0, 190, 0, 44)
+checkButton.Position = UDim2.new(0.5, -95, 1, -130)
 checkButton.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
 checkButton.TextColor3 = Color3.fromRGB(255, 255, 255)
-checkButton.Font = Enum.Font.GothamBold
-checkButton.TextSize = 17
+checkButton.Font = Enum.Font.SourceSansBold
+checkButton.TextSize = 20
 checkButton.Text = "Check Inventory"
 checkButton.Parent = screenGui
 
@@ -30,8 +37,8 @@ checkCorner.Parent = checkButton
 -- 2. Preset & Control GUI Panel (Appears above Check Inventory when activated)
 local controlPanel = Instance.new("Frame")
 controlPanel.Name = "ScreenControlPanel"
-controlPanel.Size = UDim2.new(0, 340, 0, 125)
-controlPanel.Position = UDim2.new(0.5, -170, 0.88, -135)
+controlPanel.Size = UDim2.new(0, 340, 0, 122)
+controlPanel.Position = UDim2.new(0.5, -170, 1, -260)
 controlPanel.BackgroundColor3 = Color3.fromRGB(25, 25, 32)
 controlPanel.BorderSizePixel = 0
 controlPanel.Visible = false
@@ -41,18 +48,13 @@ local panelCorner = Instance.new("UICorner")
 panelCorner.CornerRadius = UDim.new(0, 10)
 panelCorner.Parent = controlPanel
 
-local panelStroke = Instance.new("UIStroke")
-panelStroke.Color = Color3.fromRGB(70, 75, 95)
-panelStroke.Thickness = 1.5
-panelStroke.Parent = controlPanel
-
 local panelTitle = Instance.new("TextLabel")
 panelTitle.Size = UDim2.new(1, 0, 0, 26)
 panelTitle.BackgroundTransparency = 1
 panelTitle.Text = "Screen Modes & Controls"
-panelTitle.TextColor3 = Color3.fromRGB(210, 215, 230)
-panelTitle.Font = Enum.Font.GothamBold
-panelTitle.TextSize = 14
+panelTitle.TextColor3 = Color3.fromRGB(220, 225, 240)
+panelTitle.Font = Enum.Font.SourceSansBold
+panelTitle.TextSize = 17
 panelTitle.Parent = controlPanel
 
 -- Helper function to create styled buttons inside the control panel
@@ -62,8 +64,8 @@ local function createPanelButton(text, size, pos, bgColor)
 	btn.Position = pos
 	btn.BackgroundColor3 = bgColor
 	btn.TextColor3 = Color3.fromRGB(255, 255, 255)
-	btn.Font = Enum.Font.GothamSemibold
-	btn.TextSize = 13
+	btn.Font = Enum.Font.SourceSansBold
+	btn.TextSize = 15
 	btn.Text = text
 	btn.Parent = controlPanel
 
@@ -99,7 +101,6 @@ local renderConnection = nil
 local createdParts = {}
 local gridMap = {}
 
--- Highlight the active preset button
 local function setMode(newMode)
 	currentMode = newMode
 	for modeName, btn in pairs(presetButtons) do
@@ -117,7 +118,6 @@ btnOceanWave.MouseButton1Click:Connect(function() setMode("OceanWave") end)
 btnPlasma.MouseButton1Click:Connect(function() setMode("Plasma") end)
 btnMatrix.MouseButton1Click:Connect(function() setMode("Matrix") end)
 
--- Stop / Reactivate Toggle Button
 btnTogglePlay.MouseButton1Click:Connect(function()
 	isPaused = not isPaused
 	if isPaused then
@@ -129,7 +129,7 @@ btnTogglePlay.MouseButton1Click:Connect(function()
 	end
 end)
 
--- 3. Inventory Detection (Also hides GUI immediately if tool is removed)
+-- 3. Inventory Detection
 local targetKeywords = {
 	"f3x",
 	"btools",
@@ -161,9 +161,9 @@ local function findBuildingToolAndEndpoint()
 	return nil, nil
 end
 
--- Continuously monitor inventory: if tool is dropped/removed, hide the control GUI
+-- Continuously monitor inventory: hides control GUI if building tools are removed
 task.spawn(function()
-	while true do
+	while screenGui.Parent do
 		task.wait(0.4)
 		local tool, endpoint = findBuildingToolAndEndpoint()
 		if not tool or not endpoint then
@@ -171,7 +171,6 @@ task.spawn(function()
 				controlPanel.Visible = false
 			end
 		elseif isActivated and not controlPanel.Visible then
-			-- Re-show panel if it was activated and the tool is back in inventory
 			controlPanel.Visible = true
 		end
 	end
@@ -184,7 +183,6 @@ local function createF3XScreen(tool, endpoint)
 		renderConnection = nil
 	end
 
-	-- Remove old parts if regenerating
 	if #createdParts > 0 then
 		pcall(function()
 			endpoint:InvokeServer("Remove", createdParts)
@@ -209,7 +207,6 @@ local function createF3XScreen(tool, endpoint)
 	local screenOrigin = rootPart.CFrame * CFrame.new(0, 1.5, -20)
 	local completedCount = 0
 
-	-- Spawn all 144 blocks in parallel
 	for r = 1, rows do
 		for c = 1, cols do
 			task.spawn(function()
@@ -241,7 +238,6 @@ local function createF3XScreen(tool, endpoint)
 		task.wait()
 	end
 
-	-- Batch configure properties
 	local resizeBatch, anchorBatch, collisionBatch, materialBatch = {}, {}, {}, {}
 	for _, entry in ipairs(gridMap) do
 		table.insert(resizeBatch, { Part = entry.part, CFrame = entry.targetCFrame, Size = Vector3.new(blockSize, blockSize, 0.5) })
@@ -255,16 +251,20 @@ local function createF3XScreen(tool, endpoint)
 	task.spawn(function() pcall(function() endpoint:InvokeServer("SyncCollision", collisionBatch) end) end)
 	task.spawn(function() pcall(function() endpoint:InvokeServer("SyncMaterial", materialBatch) end) end)
 
-	-- Activate the preset GUI above the button
 	isActivated = true
 	isPaused = false
 	btnTogglePlay.Text = "Stop / Pause"
 	btnTogglePlay.BackgroundColor3 = Color3.fromRGB(185, 55, 55)
 	controlPanel.Visible = true
 
+	local excludeList = { character }
+	for _, p in ipairs(createdParts) do
+		table.insert(excludeList, p)
+	end
+
 	local rayParams = RaycastParams.new()
 	rayParams.FilterType = Enum.RaycastFilterType.Exclude
-	rayParams.FilterDescendantsInstances = { character, unpack(createdParts) }
+	rayParams.FilterDescendantsInstances = excludeList
 
 	local terrainColors = {
 		[Enum.Material.Water] = Color3.fromRGB(45, 130, 190),
@@ -278,7 +278,6 @@ local function createF3XScreen(tool, endpoint)
 	local isUpdating = false
 
 	renderConnection = RunService.Heartbeat:Connect(function()
-		-- Do nothing if paused or tool is missing from inventory
 		if isPaused or not controlPanel.Visible then
 			return
 		end
@@ -300,3 +299,98 @@ local function createF3XScreen(tool, endpoint)
 				if currentMode == "Capture" then
 					local screenX = ((entry.col - 0.5) / cols) * viewportSize.X
 					local screenY = (((rows - entry.row) + 0.5) / rows) * viewportSize.Y
+					local unitRay = camera:ViewportPointToRay(screenX, screenY)
+					local rayResult = workspace:Raycast(unitRay.Origin, unitRay.Direction * 500, rayParams)
+
+					if rayResult and rayResult.Instance then
+						if rayResult.Instance:IsA("Terrain") then
+
+sampledColor = terrainColors[rayResult.Material] or Color3.fromRGB(90, 120, 80)
+else
+sampledColor = rayResult.Instance.Color
+end
+else
+local verticalRatio = entry.row / rows
+sampledColor = Color3.fromRGB(110, 175, 245):Lerp(Color3.fromRGB(200, 225, 255), 1 - verticalRatio)
+end
+elseif currentMode == "RainbowWave" then
+local wave = math.sin(entry.col * 0.45 - t * 4) * 1.5
+local hue = ((entry.col / cols) + (entry.row + wave) * 0.05 - t * 0.25) % 1
+sampledColor = Color3.fromHSV(hue, 0.85, 1)
+elseif currentMode == "OceanWave" then
+local waveHeight = 4.5 + math.sin(entry.col * 0.45 - t * 3.5) * 2.2 + math.cos(entry.col * 0.2 + t * 2) * 0.8
+if entry.row <= waveHeight - 0.8 then
+sampledColor = Color3.fromRGB(15, 85, 175)
+elseif entry.row <= waveHeight then
+sampledColor = Color3.fromRGB(180, 235, 255)
+else
+sampledColor = Color3.fromRGB(12, 22, 45)
+end
+elseif currentMode == "Plasma" then
+local v1 = math.sin(entry.col * 0.35 + t * 3)
+local v2 = math.sin(entry.row * 0.45 + t * 2.5)
+local v3 = math.sin((entry.col + entry.row) * 0.25 - t * 3)
+local hue = ((v1 + v2 + v3 + 3) / 6) % 1
+sampledColor = Color3.fromHSV(hue, 0.9, 0.95)
+elseif currentMode == "Matrix" then
+local colSeed = (entry.col * 7.13) % 10
+local dropPos = rows - ((t * (5 + (entry.col % 4)) + colSeed) % (rows + 4))
+local dist = entry.row - dropPos
+if dist >= 0 and dist < 0.9 then
+sampledColor = Color3.fromRGB(190, 255, 190)
+elseif dist >= 0.9 and dist < 4.5 then
+local fade = 1 - (dist / 4.5)
+sampledColor = Color3.fromRGB(0, math.floor(220 * fade), math.floor(55 * fade))
+else
+sampledColor = Color3.fromRGB(5, 15, 8)
+end
+end
+local r = math.floor(sampledColor.R * 255)
+local g = math.floor(sampledColor.G * 255)
+local b = math.floor(sampledColor.B * 255)
+local quantized = Color3.fromRGB(r, g, b)
+if quantized ~= entry.lastColor then
+entry.lastColor = quantized
+table.insert(colorBatch, {
+Part = entry.part,
+Color = quantized,
+UnionColoring = true
+})
+end
+end
+end
+if #colorBatch > 0 then
+task.spawn(function()
+pcall(function()
+endpoint:InvokeServer("SyncColor", colorBatch)
+end)
+isUpdating = false
+end)
+else
+isUpdating = false
+end
+end)
+end
+-- 5. Check Inventory Button Click
+checkButton.MouseButton1Click:Connect(function()
+local tool, endpoint = findBuildingToolAndEndpoint()
+if tool and endpoint then
+checkButton.Text = "Building Screen..."
+checkButton.BackgroundColor3 = Color3.fromRGB(45, 160, 75)
+task.spawn(function()
+createF3XScreen(tool, endpoint)
+end)
+elseif tool and not endpoint then
+controlPanel.Visible = false
+checkButton.Text = "Found, no SyncAPI!"
+checkButton.BackgroundColor3 = Color3.fromRGB(200, 130, 30)
+else
+isActivated = false
+controlPanel.Visible = false
+checkButton.Text = "No F3X/Fork3X Found"
+checkButton.BackgroundColor3 = Color3.fromRGB(170, 50, 50)
+end
+task.wait(2.5)
+checkButton.Text = "Check Inventory"
+checkButton.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+end)
