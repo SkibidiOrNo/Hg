@@ -5,20 +5,15 @@ local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 local camera = workspace.CurrentCamera
 
--- Clean up old GUI if re-running the script
 local oldGui = playerGui:FindFirstChild("ToolCheckGui")
-if oldGui then
-	oldGui:Destroy()
-end
+if oldGui then oldGui:Destroy() end
 
--- 1. Create the Main ScreenGui
 local screenGui = Instance.new("ScreenGui")
 screenGui.Name = "ToolCheckGui"
 screenGui.ResetOnSpawn = false
 screenGui.IgnoreGuiInset = true
 screenGui.Parent = playerGui
 
--- Bottom Check Inventory Button (Positioned safely above the hotbar)
 local checkButton = Instance.new("TextButton")
 checkButton.Name = "CheckInventoryButton"
 checkButton.Size = UDim2.new(0, 190, 0, 44)
@@ -34,7 +29,6 @@ local checkCorner = Instance.new("UICorner")
 checkCorner.CornerRadius = UDim.new(0, 8)
 checkCorner.Parent = checkButton
 
--- 2. Preset & Control GUI Panel (Appears above Check Inventory when activated)
 local controlPanel = Instance.new("Frame")
 controlPanel.Name = "ScreenControlPanel"
 controlPanel.Size = UDim2.new(0, 340, 0, 122)
@@ -57,7 +51,6 @@ panelTitle.Font = Enum.Font.SourceSansBold
 panelTitle.TextSize = 17
 panelTitle.Parent = controlPanel
 
--- Helper function to create styled buttons inside the control panel
 local function createPanelButton(text, size, pos, bgColor)
 	local btn = Instance.new("TextButton")
 	btn.Size = size
@@ -68,19 +61,15 @@ local function createPanelButton(text, size, pos, bgColor)
 	btn.TextSize = 15
 	btn.Text = text
 	btn.Parent = controlPanel
-
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, 6)
 	corner.Parent = btn
-
 	return btn
 end
 
--- Preset Mode Buttons
 local btnCapture = createPanelButton("Screen Capture", UDim2.new(0, 102, 0, 36), UDim2.new(0, 10, 0, 30), Color3.fromRGB(50, 120, 200))
 local btnRainbowWave = createPanelButton("Rainbow Wave", UDim2.new(0, 102, 0, 36), UDim2.new(0, 119, 0, 30), Color3.fromRGB(45, 45, 60))
 local btnOceanWave = createPanelButton("Ocean Waves", UDim2.new(0, 102, 0, 36), UDim2.new(0, 228, 0, 30), Color3.fromRGB(45, 45, 60))
-
 local btnPlasma = createPanelButton("Plasma", UDim2.new(0, 102, 0, 36), UDim2.new(0, 10, 0, 74), Color3.fromRGB(45, 45, 60))
 local btnMatrix = createPanelButton("Matrix Rain", UDim2.new(0, 102, 0, 36), UDim2.new(0, 119, 0, 74), Color3.fromRGB(45, 45, 60))
 local btnTogglePlay = createPanelButton("Stop / Pause", UDim2.new(0, 102, 0, 36), UDim2.new(0, 228, 0, 74), Color3.fromRGB(185, 55, 55))
@@ -93,7 +82,6 @@ local presetButtons = {
 	["Matrix"] = btnMatrix,
 }
 
--- State variables
 local isActivated = false
 local isPaused = false
 local currentMode = "Capture"
@@ -104,11 +92,7 @@ local gridMap = {}
 local function setMode(newMode)
 	currentMode = newMode
 	for modeName, btn in pairs(presetButtons) do
-		if modeName == newMode then
-			btn.BackgroundColor3 = Color3.fromRGB(50, 120, 200)
-		else
-			btn.BackgroundColor3 = Color3.fromRGB(45, 45, 60)
-		end
+		btn.BackgroundColor3 = (modeName == newMode) and Color3.fromRGB(50, 120, 200) or Color3.fromRGB(45, 45, 60)
 	end
 end
 
@@ -129,19 +113,10 @@ btnTogglePlay.MouseButton1Click:Connect(function()
 	end
 end)
 
--- 3. Inventory Detection
-local targetKeywords = {
-	"f3x",
-	"btools",
-	"fork",
-	"fork3x",
-	"forkf3x",
-	"building tools"
-}
+local targetKeywords = { "f3x", "btools", "fork", "fork3x", "forkf3x", "building tools" }
 
 local function findBuildingToolAndEndpoint()
 	local containers = { player:FindFirstChild("Backpack"), player.Character }
-	
 	for _, container in ipairs(containers) do
 		if container then
 			for _, item in ipairs(container:GetChildren()) do
@@ -161,22 +136,18 @@ local function findBuildingToolAndEndpoint()
 	return nil, nil
 end
 
--- Continuously monitor inventory: hides control GUI if building tools are removed
 task.spawn(function()
 	while screenGui.Parent do
 		task.wait(0.4)
 		local tool, endpoint = findBuildingToolAndEndpoint()
 		if not tool or not endpoint then
-			if controlPanel.Visible then
-				controlPanel.Visible = false
-			end
+			if controlPanel.Visible then controlPanel.Visible = false end
 		elseif isActivated and not controlPanel.Visible then
 			controlPanel.Visible = true
 		end
 	end
 end)
 
--- 4. Build the 16:9 Screen & Run Preset / Capture Loop
 local function createF3XScreen(tool, endpoint)
 	if renderConnection then
 		renderConnection:Disconnect()
@@ -184,9 +155,7 @@ local function createF3XScreen(tool, endpoint)
 	end
 
 	if #createdParts > 0 then
-		pcall(function()
-			endpoint:InvokeServer("Remove", createdParts)
-		end)
+		pcall(function() endpoint:InvokeServer("Remove", createdParts) end)
 		createdParts = {}
 	end
 	gridMap = {}
@@ -199,23 +168,28 @@ local function createF3XScreen(tool, endpoint)
 	end
 
 	local rootPart = character:WaitForChild("HumanoidRootPart")
-	local cols = 16
-	local rows = 9
-	local blockSize = 1.5
+
+	-- High-density 16:9 widescreen grid (24 x 14 = 336 small square pixels, zero spacing)
+	local cols = 24
+	local rows = 14
+	local pixelSize = 0.85 -- Exact square width & height with zero gap between rows/cols
+	local pixelDepth = 0.4
 	local totalBlocks = cols * rows
-	
-	local screenOrigin = rootPart.CFrame * CFrame.new(0, 1.5, -20)
+
+	local screenOrigin = rootPart.CFrame * CFrame.new(0, 1.5, -18)
 	local completedCount = 0
 
+	-- Spawn above ground so parts don't collide while being created
 	for r = 1, rows do
 		for c = 1, cols do
 			task.spawn(function()
-				local xOffset = (c - (cols / 2) - 0.5) * blockSize
-				local yOffset = (r - 1) * blockSize
+				local xOffset = (c - (cols / 2) - 0.5) * pixelSize
+				local yOffset = (r - 0.5) * pixelSize
 				local targetCFrame = screenOrigin * CFrame.new(xOffset, yOffset, 0)
+				local spawnCFrame = targetCFrame * CFrame.new(0, 40, 0)
 
 				local ok, newPart = pcall(function()
-					return endpoint:InvokeServer("CreatePart", "Normal", targetCFrame, workspace)
+					return endpoint:InvokeServer("CreatePart", "Normal", spawnCFrame, workspace)
 				end)
 
 				if ok and newPart then
@@ -234,22 +208,32 @@ local function createF3XScreen(tool, endpoint)
 	end
 
 	local startTime = os.clock()
-	while completedCount < totalBlocks and (os.clock() - startTime < 4) do
+	while completedCount < totalBlocks and (os.clock() - startTime < 5) do
 		task.wait()
 	end
 
-	local resizeBatch, anchorBatch, collisionBatch, materialBatch = {}, {}, {}, {}
+	-- Anchor & disable collisions FIRST so parts never shift or overlap
+	local anchorBatch, collisionBatch, materialBatch, resizeBatch = {}, {}, {}, {}
 	for _, entry in ipairs(gridMap) do
-		table.insert(resizeBatch, { Part = entry.part, CFrame = entry.targetCFrame, Size = Vector3.new(blockSize, blockSize, 0.5) })
+		-- Tiny 0.002 Z-micro-offset on alternating checkerboard pixels eliminates any Z-fighting
+		local zJitter = ((entry.row + entry.col) % 2 == 0) and 0.002 or 0
+		local exactCFrame = entry.targetCFrame * CFrame.new(0, 0, zJitter)
+
 		table.insert(anchorBatch, { Part = entry.part, Anchored = true })
 		table.insert(collisionBatch, { Part = entry.part, CanCollide = false })
 		table.insert(materialBatch, { Part = entry.part, Material = Enum.Material.SmoothPlastic })
+		table.insert(resizeBatch, {
+			Part = entry.part,
+			CFrame = exactCFrame,
+			Size = Vector3.new(pixelSize, pixelSize, pixelDepth)
+		})
 	end
 
-	task.spawn(function() pcall(function() endpoint:InvokeServer("SyncResize", resizeBatch) end) end)
-	task.spawn(function() pcall(function() endpoint:InvokeServer("SyncAnchor", anchorBatch) end) end)
-	task.spawn(function() pcall(function() endpoint:InvokeServer("SyncCollision", collisionBatch) end) end)
-	task.spawn(function() pcall(function() endpoint:InvokeServer("SyncMaterial", materialBatch) end) end)
+	pcall(function() endpoint:InvokeServer("SyncAnchor", anchorBatch) end)
+	pcall(function() endpoint:InvokeServer("SyncCollision", collisionBatch) end)
+	pcall(function() endpoint:InvokeServer("SyncMaterial", materialBatch) end)
+	-- Yield on SyncResize so every single pixel is guaranteed to snap into its exact square grid
+	pcall(function() endpoint:InvokeServer("SyncResize", resizeBatch) end)
 
 	isActivated = true
 	isPaused = false
@@ -258,9 +242,7 @@ local function createF3XScreen(tool, endpoint)
 	controlPanel.Visible = true
 
 	local excludeList = { character }
-	for _, p in ipairs(createdParts) do
-		table.insert(excludeList, p)
-	end
+	for _, p in ipairs(createdParts) do table.insert(excludeList, p) end
 
 	local rayParams = RaycastParams.new()
 	rayParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -278,13 +260,8 @@ local function createF3XScreen(tool, endpoint)
 	local isUpdating = false
 
 	renderConnection = RunService.Heartbeat:Connect(function()
-		if isPaused or not controlPanel.Visible then
-			return
-		end
-
-		if isUpdating or (os.clock() - lastUpdate < 0.065) then
-			return
-		end
+		if isPaused or not controlPanel.Visible then return end
+		if isUpdating or (os.clock() - lastUpdate < 0.075) then return end
 		lastUpdate = os.clock()
 		isUpdating = true
 
@@ -303,8 +280,7 @@ local function createF3XScreen(tool, endpoint)
 					local rayResult = workspace:Raycast(unitRay.Origin, unitRay.Direction * 500, rayParams)
 
 					if rayResult and rayResult.Instance then
-						if rayResult.Instance:IsA("Terrain") then
-
+if rayResult.Instance:IsA("Terrain") then
 sampledColor = terrainColors[rayResult.Material] or Color3.fromRGB(90, 120, 80)
 else
 sampledColor = rayResult.Instance.Color
@@ -314,32 +290,32 @@ local verticalRatio = entry.row / rows
 sampledColor = Color3.fromRGB(110, 175, 245):Lerp(Color3.fromRGB(200, 225, 255), 1 - verticalRatio)
 end
 elseif currentMode == "RainbowWave" then
-local wave = math.sin(entry.col * 0.45 - t * 4) * 1.5
-local hue = ((entry.col / cols) + (entry.row + wave) * 0.05 - t * 0.25) % 1
+local wave = math.sin(entry.col * 0.35 - t * 4) * 2
+local hue = ((entry.col / cols) + (entry.row + wave) * 0.04 - t * 0.25) % 1
 sampledColor = Color3.fromHSV(hue, 0.85, 1)
 elseif currentMode == "OceanWave" then
-local waveHeight = 4.5 + math.sin(entry.col * 0.45 - t * 3.5) * 2.2 + math.cos(entry.col * 0.2 + t * 2) * 0.8
-if entry.row <= waveHeight - 0.8 then
+local waveHeight = 7 + math.sin(entry.col * 0.3 - t * 3.5) * 3.2 + math.cos(entry.col * 0.15 + t * 2) * 1.2
+if entry.row <= waveHeight - 1.1 then
 sampledColor = Color3.fromRGB(15, 85, 175)
 elseif entry.row <= waveHeight then
-sampledColor = Color3.fromRGB(180, 235, 255)
+sampledColor = Color3.fromRGB(185, 240, 255)
 else
 sampledColor = Color3.fromRGB(12, 22, 45)
 end
 elseif currentMode == "Plasma" then
-local v1 = math.sin(entry.col * 0.35 + t * 3)
-local v2 = math.sin(entry.row * 0.45 + t * 2.5)
-local v3 = math.sin((entry.col + entry.row) * 0.25 - t * 3)
+local v1 = math.sin(entry.col * 0.25 + t * 3)
+local v2 = math.sin(entry.row * 0.35 + t * 2.5)
+local v3 = math.sin((entry.col + entry.row) * 0.18 - t * 3)
 local hue = ((v1 + v2 + v3 + 3) / 6) % 1
 sampledColor = Color3.fromHSV(hue, 0.9, 0.95)
 elseif currentMode == "Matrix" then
-local colSeed = (entry.col * 7.13) % 10
-local dropPos = rows - ((t * (5 + (entry.col % 4)) + colSeed) % (rows + 4))
+local colSeed = (entry.col * 7.13) % 14
+local dropPos = rows - ((t * (7 + (entry.col % 5)) + colSeed) % (rows + 5))
 local dist = entry.row - dropPos
-if dist >= 0 and dist < 0.9 then
+if dist >= 0 and dist < 1.1 then
 sampledColor = Color3.fromRGB(190, 255, 190)
-elseif dist >= 0.9 and dist < 4.5 then
-local fade = 1 - (dist / 4.5)
+elseif dist >= 1.1 and dist < 6.5 then
+local fade = 1 - (dist / 6.5)
 sampledColor = Color3.fromRGB(0, math.floor(220 * fade), math.floor(55 * fade))
 else
 sampledColor = Color3.fromRGB(5, 15, 8)
@@ -361,9 +337,7 @@ end
 end
 if #colorBatch > 0 then
 task.spawn(function()
-pcall(function()
-endpoint:InvokeServer("SyncColor", colorBatch)
-end)
+pcall(function() endpoint:InvokeServer("SyncColor", colorBatch) end)
 isUpdating = false
 end)
 else
@@ -371,15 +345,12 @@ isUpdating = false
 end
 end)
 end
--- 5. Check Inventory Button Click
 checkButton.MouseButton1Click:Connect(function()
 local tool, endpoint = findBuildingToolAndEndpoint()
 if tool and endpoint then
 checkButton.Text = "Building Screen..."
 checkButton.BackgroundColor3 = Color3.fromRGB(45, 160, 75)
-task.spawn(function()
-createF3XScreen(tool, endpoint)
-end)
+task.spawn(function() createF3XScreen(tool, endpoint) end)
 elseif tool and not endpoint then
 controlPanel.Visible = false
 checkButton.Text = "Found, no SyncAPI!"
