@@ -1,0 +1,302 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+local camera = workspace.CurrentCamera
+
+-- 1. Create the Main ScreenGui
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "ToolCheckGui"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = playerGui
+
+-- Bottom Check Inventory Button
+local checkButton = Instance.new("TextButton")
+checkButton.Name = "CheckInventoryButton"
+checkButton.Size = UDim2.new(0, 200, 0, 48)
+checkButton.Position = UDim2.new(0.5, -100, 0.88, 0)
+checkButton.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+checkButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+checkButton.Font = Enum.Font.GothamBold
+checkButton.TextSize = 17
+checkButton.Text = "Check Inventory"
+checkButton.Parent = screenGui
+
+local checkCorner = Instance.new("UICorner")
+checkCorner.CornerRadius = UDim.new(0, 8)
+checkCorner.Parent = checkButton
+
+-- 2. Preset & Control GUI Panel (Appears above Check Inventory when activated)
+local controlPanel = Instance.new("Frame")
+controlPanel.Name = "ScreenControlPanel"
+controlPanel.Size = UDim2.new(0, 340, 0, 125)
+controlPanel.Position = UDim2.new(0.5, -170, 0.88, -135)
+controlPanel.BackgroundColor3 = Color3.fromRGB(25, 25, 32)
+controlPanel.BorderSizePixel = 0
+controlPanel.Visible = false
+controlPanel.Parent = screenGui
+
+local panelCorner = Instance.new("UICorner")
+panelCorner.CornerRadius = UDim.new(0, 10)
+panelCorner.Parent = controlPanel
+
+local panelStroke = Instance.new("UIStroke")
+panelStroke.Color = Color3.fromRGB(70, 75, 95)
+panelStroke.Thickness = 1.5
+panelStroke.Parent = controlPanel
+
+local panelTitle = Instance.new("TextLabel")
+panelTitle.Size = UDim2.new(1, 0, 0, 26)
+panelTitle.BackgroundTransparency = 1
+panelTitle.Text = "Screen Modes & Controls"
+panelTitle.TextColor3 = Color3.fromRGB(210, 215, 230)
+panelTitle.Font = Enum.Font.GothamBold
+panelTitle.TextSize = 14
+panelTitle.Parent = controlPanel
+
+-- Helper function to create styled buttons inside the control panel
+local function createPanelButton(text, size, pos, bgColor)
+	local btn = Instance.new("TextButton")
+	btn.Size = size
+	btn.Position = pos
+	btn.BackgroundColor3 = bgColor
+	btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	btn.Font = Enum.Font.GothamSemibold
+	btn.TextSize = 13
+	btn.Text = text
+	btn.Parent = controlPanel
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 6)
+	corner.Parent = btn
+
+	return btn
+end
+
+-- Preset Mode Buttons
+local btnCapture = createPanelButton("Screen Capture", UDim2.new(0, 102, 0, 36), UDim2.new(0, 10, 0, 30), Color3.fromRGB(50, 120, 200))
+local btnRainbowWave = createPanelButton("Rainbow Wave", UDim2.new(0, 102, 0, 36), UDim2.new(0, 119, 0, 30), Color3.fromRGB(45, 45, 60))
+local btnOceanWave = createPanelButton("Ocean Waves", UDim2.new(0, 102, 0, 36), UDim2.new(0, 228, 0, 30), Color3.fromRGB(45, 45, 60))
+
+local btnPlasma = createPanelButton("Plasma", UDim2.new(0, 102, 0, 36), UDim2.new(0, 10, 0, 74), Color3.fromRGB(45, 45, 60))
+local btnMatrix = createPanelButton("Matrix Rain", UDim2.new(0, 102, 0, 36), UDim2.new(0, 119, 0, 74), Color3.fromRGB(45, 45, 60))
+local btnTogglePlay = createPanelButton("Stop / Pause", UDim2.new(0, 102, 0, 36), UDim2.new(0, 228, 0, 74), Color3.fromRGB(185, 55, 55))
+
+local presetButtons = {
+	["Capture"] = btnCapture,
+	["RainbowWave"] = btnRainbowWave,
+	["OceanWave"] = btnOceanWave,
+	["Plasma"] = btnPlasma,
+	["Matrix"] = btnMatrix,
+}
+
+-- State variables
+local isActivated = false
+local isPaused = false
+local currentMode = "Capture"
+local renderConnection = nil
+local createdParts = {}
+local gridMap = {}
+
+-- Highlight the active preset button
+local function setMode(newMode)
+	currentMode = newMode
+	for modeName, btn in pairs(presetButtons) do
+		if modeName == newMode then
+			btn.BackgroundColor3 = Color3.fromRGB(50, 120, 200)
+		else
+			btn.BackgroundColor3 = Color3.fromRGB(45, 45, 60)
+		end
+	end
+end
+
+btnCapture.MouseButton1Click:Connect(function() setMode("Capture") end)
+btnRainbowWave.MouseButton1Click:Connect(function() setMode("RainbowWave") end)
+btnOceanWave.MouseButton1Click:Connect(function() setMode("OceanWave") end)
+btnPlasma.MouseButton1Click:Connect(function() setMode("Plasma") end)
+btnMatrix.MouseButton1Click:Connect(function() setMode("Matrix") end)
+
+-- Stop / Reactivate Toggle Button
+btnTogglePlay.MouseButton1Click:Connect(function()
+	isPaused = not isPaused
+	if isPaused then
+		btnTogglePlay.Text = "Reactivate"
+		btnTogglePlay.BackgroundColor3 = Color3.fromRGB(45, 160, 75)
+	else
+		btnTogglePlay.Text = "Stop / Pause"
+		btnTogglePlay.BackgroundColor3 = Color3.fromRGB(185, 55, 55)
+	end
+end)
+
+-- 3. Inventory Detection (Also hides GUI immediately if tool is removed)
+local targetKeywords = {
+	"f3x",
+	"btools",
+	"fork",
+	"fork3x",
+	"forkf3x",
+	"building tools"
+}
+
+local function findBuildingToolAndEndpoint()
+	local containers = { player:FindFirstChild("Backpack"), player.Character }
+	
+	for _, container in ipairs(containers) do
+		if container then
+			for _, item in ipairs(container:GetChildren()) do
+				if item:IsA("Tool") or item:IsA("HopperBin") then
+					local itemName = string.lower(item.Name)
+					for _, keyword in ipairs(targetKeywords) do
+						if string.find(itemName, keyword) then
+							local syncApi = item:FindFirstChild("SyncAPI", true)
+							local endpoint = syncApi and syncApi:FindFirstChild("ServerEndpoint")
+							return item, endpoint
+						end
+					end
+				end
+			end
+		end
+	end
+	return nil, nil
+end
+
+-- Continuously monitor inventory: if tool is dropped/removed, hide the control GUI
+task.spawn(function()
+	while true do
+		task.wait(0.4)
+		local tool, endpoint = findBuildingToolAndEndpoint()
+		if not tool or not endpoint then
+			if controlPanel.Visible then
+				controlPanel.Visible = false
+			end
+		elseif isActivated and not controlPanel.Visible then
+			-- Re-show panel if it was activated and the tool is back in inventory
+			controlPanel.Visible = true
+		end
+	end
+end)
+
+-- 4. Build the 16:9 Screen & Run Preset / Capture Loop
+local function createF3XScreen(tool, endpoint)
+	if renderConnection then
+		renderConnection:Disconnect()
+		renderConnection = nil
+	end
+
+	-- Remove old parts if regenerating
+	if #createdParts > 0 then
+		pcall(function()
+			endpoint:InvokeServer("Remove", createdParts)
+		end)
+		createdParts = {}
+	end
+	gridMap = {}
+
+	local character = player.Character or player.CharacterAdded:Wait()
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if tool.Parent == player.Backpack and humanoid then
+		humanoid:EquipTool(tool)
+		task.wait(0.1)
+	end
+
+	local rootPart = character:WaitForChild("HumanoidRootPart")
+	local cols = 16
+	local rows = 9
+	local blockSize = 1.5
+	local totalBlocks = cols * rows
+	
+	local screenOrigin = rootPart.CFrame * CFrame.new(0, 1.5, -20)
+	local completedCount = 0
+
+	-- Spawn all 144 blocks in parallel
+	for r = 1, rows do
+		for c = 1, cols do
+			task.spawn(function()
+				local xOffset = (c - (cols / 2) - 0.5) * blockSize
+				local yOffset = (r - 1) * blockSize
+				local targetCFrame = screenOrigin * CFrame.new(xOffset, yOffset, 0)
+
+				local ok, newPart = pcall(function()
+					return endpoint:InvokeServer("CreatePart", "Normal", targetCFrame, workspace)
+				end)
+
+				if ok and newPart then
+					table.insert(createdParts, newPart)
+					table.insert(gridMap, {
+						part = newPart,
+						row = r,
+						col = c,
+						targetCFrame = targetCFrame,
+						lastColor = Color3.new(-1, -1, -1)
+					})
+				end
+				completedCount += 1
+			end)
+		end
+	end
+
+	local startTime = os.clock()
+	while completedCount < totalBlocks and (os.clock() - startTime < 4) do
+		task.wait()
+	end
+
+	-- Batch configure properties
+	local resizeBatch, anchorBatch, collisionBatch, materialBatch = {}, {}, {}, {}
+	for _, entry in ipairs(gridMap) do
+		table.insert(resizeBatch, { Part = entry.part, CFrame = entry.targetCFrame, Size = Vector3.new(blockSize, blockSize, 0.5) })
+		table.insert(anchorBatch, { Part = entry.part, Anchored = true })
+		table.insert(collisionBatch, { Part = entry.part, CanCollide = false })
+		table.insert(materialBatch, { Part = entry.part, Material = Enum.Material.SmoothPlastic })
+	end
+
+	task.spawn(function() pcall(function() endpoint:InvokeServer("SyncResize", resizeBatch) end) end)
+	task.spawn(function() pcall(function() endpoint:InvokeServer("SyncAnchor", anchorBatch) end) end)
+	task.spawn(function() pcall(function() endpoint:InvokeServer("SyncCollision", collisionBatch) end) end)
+	task.spawn(function() pcall(function() endpoint:InvokeServer("SyncMaterial", materialBatch) end) end)
+
+	-- Activate the preset GUI above the button
+	isActivated = true
+	isPaused = false
+	btnTogglePlay.Text = "Stop / Pause"
+	btnTogglePlay.BackgroundColor3 = Color3.fromRGB(185, 55, 55)
+	controlPanel.Visible = true
+
+	local rayParams = RaycastParams.new()
+	rayParams.FilterType = Enum.RaycastFilterType.Exclude
+	rayParams.FilterDescendantsInstances = { character, unpack(createdParts) }
+
+	local terrainColors = {
+		[Enum.Material.Water] = Color3.fromRGB(45, 130, 190),
+		[Enum.Material.Grass] = Color3.fromRGB(75, 135, 65),
+		[Enum.Material.Sand] = Color3.fromRGB(215, 195, 145),
+		[Enum.Material.Rock] = Color3.fromRGB(115, 115, 115),
+		[Enum.Material.Snow] = Color3.fromRGB(240, 245, 250),
+	}
+
+	local lastUpdate = 0
+	local isUpdating = false
+
+	renderConnection = RunService.Heartbeat:Connect(function()
+		-- Do nothing if paused or tool is missing from inventory
+		if isPaused or not controlPanel.Visible then
+			return
+		end
+
+		if isUpdating or (os.clock() - lastUpdate < 0.065) then
+			return
+		end
+		lastUpdate = os.clock()
+		isUpdating = true
+
+		local t = os.clock()
+		local viewportSize = camera.ViewportSize
+		local colorBatch = {}
+
+		for _, entry in ipairs(gridMap) do
+			if entry.part and entry.part.Parent then
+				local sampledColor
+
+				if currentMode == "Capture" then
+					local screenX = ((entry.col - 0.5) / cols) * viewportSize.X
+					local screenY = (((rows - entry.row) + 0.5) / rows) * viewportSize.Y
