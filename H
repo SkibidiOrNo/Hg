@@ -927,107 +927,81 @@ local function buildCustomServerScreen(cols, rows, pixelSize)
 		while doneInWave < targetInWave and (os.clock() - t0 < 2.8) do task.wait() end
 		checkButton.Text = "Built " .. #gridMap .. "/" .. #coords
 	end
-local function buildCustomServerScreen(cols, rows, pixelSize)
-	setupModal.Visible = false
-	if renderConnection then renderConnection:Disconnect(); renderConnection = nil end
-
-	local tool, ep = findBuildingTool()
-	if not tool then
-		checkButton.Text = "Equip F3X First!"
+	if #gridMap == 0 then
+		checkButton.Text = "CreatePart Blocked!"
 		checkButton.BackgroundColor3 = Color3.fromRGB(170, 50, 50)
+		task.wait(2.5)
+		checkButton.Text = "Check Inventory"
+		checkButton.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
 		return
 	end
 
-	local character = player.Character or player.CharacterAdded:Wait()
-	local humanoid = character:FindFirstChildOfClass("Humanoid")
-	if tool.Parent == player.Backpack and humanoid then
-		humanoid:EquipTool(tool)
-		task.wait(0.45)
+	for i = 1, #gridMap, 350 do
+		local resizeBatch, anchorBatch, collisionBatch, materialBatch = {}, {}, {}, {}
+		for j = i, math.min(i + 349, #gridMap) do
+			local entry = gridMap[j]
+			table.insert(anchorBatch, { Part = entry.part, Anchored = true })
+			table.insert(collisionBatch, { Part = entry.part, CanCollide = false })
+			table.insert(materialBatch, { Part = entry.part, Material = Enum.Material.SmoothPlastic })
+			table.insert(resizeBatch, { Part = entry.part, CFrame = entry.cframe, Size = Vector3.new(pixelSize, pixelSize, pixelSize) })
+		end
+		task.spawn(function() pcall(function() activeEndpoint:InvokeServer("SyncAnchor", anchorBatch) end) end)
+		task.spawn(function() pcall(function() activeEndpoint:InvokeServer("SyncCollision", collisionBatch) end) end)
+		task.spawn(function() pcall(function() activeEndpoint:InvokeServer("SyncMaterial", materialBatch) end) end)
+		pcall(function() activeEndpoint:InvokeServer("SyncResize", resizeBatch) end)
 	end
 
-	activeEndpoint = ep or getSyncEndpoint(tool)
-	if not activeEndpoint then
-		checkButton.Text = "No ServerEndpoint!"
+	applyLocalVisibility()
+	isActivated, isPaused = true, false
+	checkButton.Text = "Check Inventory"
+	checkButton.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+	btnTogglePlay.Text = "Stop / Pause"
+	btnTogglePlay.BackgroundColor3 = Color3.fromRGB(185, 55, 55)
+	if not isUiHidden then controlPanel.Visible = true end
+	startRenderLoop(cols, rows)
+end
+
+btnAutoBuild.MouseButton1Click:Connect(function()
+	local c = tonumber(boxCols.Text) or 32
+	local r = tonumber(boxRows.Text) or 18
+	local s = tonumber(boxStud.Text) or 0.35
+	task.spawn(function() buildCustomServerScreen(c, r, s) end)
+end)
+
+btnPresetLow.MouseButton1Click:Connect(function() task.spawn(function() buildCustomServerScreen(24, 14, 0.45) end) end)
+btnPresetMed.MouseButton1Click:Connect(function() task.spawn(function() buildCustomServerScreen(32, 18, 0.35) end) end)
+btnPresetHd.MouseButton1Click:Connect(function() task.spawn(function() buildCustomServerScreen(48, 27, 0.25) end) end)
+
+btnCustomBuild.MouseButton1Click:Connect(function()
+	local c = math.clamp(math.floor(tonumber(boxCols.Text) or 36), 16, 80)
+	local r = math.clamp(math.floor(tonumber(boxRows.Text) or 20), 10, 50)
+	local s = math.clamp(tonumber(boxStud.Text) or 0.3, 0.05, 3.0)
+	task.spawn(function() buildCustomServerScreen(c, r, s) end)
+end)
+
+uiRefs.onCheckClicked = function()
+	local tool, endpoint = findBuildingTool()
+	if tool then
+		checkButton.Text = "Testing Lag..."
+		checkButton.BackgroundColor3 = Color3.fromRGB(45, 160, 75)
+		setupModal.Visible = true
+		pingLabel.Text = "Testing server SyncAPI speed..."
+		task.spawn(function()
+			local autoC, autoR, autoS, ms = benchmarkAndAutoSelect(tool, endpoint)
+			boxCols.Text = tostring(autoC)
+			boxRows.Text = tostring(autoR)
+			boxStud.Text = tostring(autoS)
+			pingLabel.Text = "Ping: " .. ms .. "ms -> Recommended: " .. autoC .. "x" .. autoR .. " (" .. autoS .. " stud)"
+			btnAutoBuild.Text = "Build Auto (" .. autoC .. "x" .. autoR .. " @ " .. autoS .. " stud)"
+			checkButton.Text = "Check Inventory"
+			checkButton.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+		end)
+	else
+		isActivated, controlPanel.Visible, setupModal.Visible = false, false, false
+		checkButton.Text = "No SyncAPI Tool Found"
 		checkButton.BackgroundColor3 = Color3.fromRGB(170, 50, 50)
-		return
+		task.wait(2)
+		checkButton.Text = "Check Inventory"
+		checkButton.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
 	end
-
-	checkButton.Text = "Spawning " .. cols .. "x" .. rows .. "..."
-	checkButton.BackgroundColor3 = Color3.fromRGB(45, 145, 85)
-
-	activeCols, activeRows = cols, rows
-	panelTitle.Text = cols .. "x" .. rows .. " (" .. pixelSize .. " stud) Screen"
-
-	for _, child in ipairs(previewCanvas:GetChildren()) do child:Destroy() end
-	if #createdParts > 0 then
-		for i = 1, #createdParts, 300 do
-			local chunk = {}
-			for j = i, math.min(i + 299, #createdParts) do table.insert(chunk, createdParts[j]) end
-			pcall(function() activeEndpoint:InvokeServer("Remove", chunk) end)
-		end
-		createdParts = {}
-	end
-	gridMap = {}
-
-	local rootPart = character:WaitForChild("HumanoidRootPart")
-	local screenOrigin = rootPart.CFrame * CFrame.new(0, 1.5, -16)
-
-	local coords = {}
-	for r = 1, rows do
-		for c = 1, cols do
-			local xOffset = (c - (cols / 2) - 0.5) * pixelSize
-			local yOffset = (r - 0.5) * pixelSize
-			local zJitter = ((r + c) % 2 == 0) and 0.002 or 0
-
-			local prevPx = Instance.new("Frame")
-			prevPx.BorderSizePixel = 0
-			prevPx.Size = UDim2.new(1 / cols, 0, 1 / rows, 0)
-			prevPx.Position = UDim2.new((c - 1) / cols, 0, (rows - r) / rows, 0)
-			prevPx.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
-			prevPx.Parent = previewCanvas
-
-			table.insert(coords, {
-				row = r, col = c,
-				sxNorm = (c - 0.5) / cols,
-				syNorm = (rows - r + 0.5) / rows,
-				u = (((c - 0.5) / cols) * 2 - 1) * 1.15,
-				v = (((r - 0.5) / rows) * 2 - 1) * 0.75,
-				cframe = screenOrigin * CFrame.new(xOffset, yOffset, zJitter),
-				preview = prevPx
-			})
-		end
-	end
-
-	local waveSize = 55
-	for startIdx = 1, #coords, waveSize do
-		local endIdx = math.min(startIdx + waveSize - 1, #coords)
-		local doneInWave = 0
-		local targetInWave = endIdx - startIdx + 1
-
-		for i = startIdx, endIdx do
-			local info = coords[i]
-			task.spawn(function()
-				local spawnPos = info.cframe * CFrame.new(0, 45, 0)
-				local ok, part = pcall(function() return activeEndpoint:InvokeServer("CreatePart", "Normal", spawnPos, workspace) end)
-				if not ok or not part then
-					task.wait(0.15)
-					ok, part = pcall(function() return activeEndpoint:InvokeServer("CreatePart", "Normal", spawnPos, workspace) end)
-				end
-				if ok and part then
-					if hideBlocksLocal then part.LocalTransparencyModifier = 1 end
-					table.insert(createdParts, part)
-					table.insert(gridMap, {
-						part = part, row = info.row, col = info.col,
-						sxNorm = info.sxNorm, syNorm = info.syNorm,
-						u = info.u, v = info.v, preview = info.preview,
-						lastR = -1, lastG = -1, lastB = -1
-					})
-				end
-				doneInWave += 1
-			end)
-		end
-
-		local t0 = os.clock()
-		while doneInWave < targetInWave and (os.clock() - t0 < 2.8) do task.wait() end
-		checkButton.Text = "Built " .. #gridMap .. "/" .. #coords
-	end)
+end
