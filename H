@@ -235,9 +235,8 @@ local btnOceanWave = createPanelButton("Ocean Waves", UDim2.new(0, 102, 0, 32), 
 local btnPlasma = createPanelButton("Plasma", UDim2.new(0, 102, 0, 32), UDim2.new(0, 10, 0, 65), Color3.fromRGB(45, 45, 60))
 local btnMatrix = createPanelButton("Matrix Rain", UDim2.new(0, 102, 0, 32), UDim2.new(0, 119, 0, 65), Color3.fromRGB(45, 45, 60))
 local btnBadApple = createPanelButton("Bad Apple!!", UDim2.new(0, 102, 0, 32), UDim2.new(0, 228, 0, 65), Color3.fromRGB(45, 45, 60))
-local btnFire = createPanelButton("Fire Effect", UDim2.new(0, 102, 0, 32), UDim2.new(0, 10, 0, 102), Color3.fromRGB(45, 45, 60))
-local btnStarfield = createPanelButton("Starfield", UDim2.new(0, 102, 0, 32), UDim2.new(0, 119, 0, 102), Color3.fromRGB(45, 45, 60))
-local btnFlamingo = createPanelButton("Flamingo YT", UDim2.new(0, 102, 0, 32), UDim2.new(0, 228, 0, 102), Color3.fromRGB(45, 45, 60))
+local btnFire = createPanelButton("Fire Effect", UDim2.new(0, 156, 0, 32), UDim2.new(0, 10, 0, 102), Color3.fromRGB(45, 45, 60))
+local btnStarfield = createPanelButton("Starfield", UDim2.new(0, 156, 0, 32), UDim2.new(0, 174, 0, 102), Color3.fromRGB(45, 45, 60))
 local btnNotepad = createPanelButton("Notepad + KB", UDim2.new(0, 156, 0, 32), UDim2.new(0, 10, 0, 142), Color3.fromRGB(70, 90, 130))
 local btnMinecraft = createPanelButton("3D Mini-Minecraft", UDim2.new(0, 156, 0, 32), UDim2.new(0, 174, 0, 142), Color3.fromRGB(55, 135, 65))
 local btnHideBlocks = createPanelButton("Hide Blocks: OFF", UDim2.new(0, 156, 0, 32), UDim2.new(0, 10, 0, 180), Color3.fromRGB(80, 65, 130))
@@ -247,7 +246,7 @@ local btnTogglePlay = createPanelButton("Stop / Pause", UDim2.new(0, 320, 0, 34)
 local presetButtons = {
 	["Capture"] = btnCapture, ["RainbowWave"] = btnRainbowWave, ["OceanWave"] = btnOceanWave,
 	["Plasma"] = btnPlasma, ["Matrix"] = btnMatrix, ["BadApple"] = btnBadApple,
-	["Fire"] = btnFire, ["Starfield"] = btnStarfield, ["Flamingo"] = btnFlamingo,
+	["Fire"] = btnFire, ["Starfield"] = btnStarfield,
 	["Notepad"] = btnNotepad, ["Minecraft"] = btnMinecraft,
 }
 
@@ -340,7 +339,6 @@ for i, slot in ipairs(mcSlots) do
 		for idx, b in ipairs(slotButtons) do b.BorderSizePixel = (idx == i) and 3 or 0 end
 	end)
 end
-
 local currentMode = "Capture"
 local renderConnection = nil
 local createdParts, gridMap = {}, {}
@@ -584,7 +582,6 @@ btnMatrix.MouseButton1Click:Connect(function() setMode("Matrix") end)
 btnBadApple.MouseButton1Click:Connect(function() setMode("BadApple") end)
 btnFire.MouseButton1Click:Connect(function() setMode("Fire") end)
 btnStarfield.MouseButton1Click:Connect(function() setMode("Starfield") end)
-btnFlamingo.MouseButton1Click:Connect(function() setMode("Flamingo") end)
 btnNotepad.MouseButton1Click:Connect(function() setMode("Notepad") end)
 btnMinecraft.MouseButton1Click:Connect(function() setMode("Minecraft") end)
 
@@ -635,7 +632,7 @@ player.CharacterAdded:Connect(function(newChar)
 	local tool, ep = findBuildingTool()
 	if tool then
 		local hum = newChar:FindFirstChildOfClass("Humanoid")
-		if tool.Parent == player.Backpack and hum then hum:EquipTool(tool); task.wait(0.2) end
+		if tool.Parent == player.Backpack and hum then hum:EquipTool(tool); task.wait(0.3) end
 		activeEndpoint = ep or getSyncEndpoint(tool)
 		if #gridMap > 0 and not isUiHidden then controlPanel.Visible = true end
 	end
@@ -644,7 +641,7 @@ end)
 local function benchmarkAndAutoSelect(tool, endpoint)
 	local character = player.Character or player.CharacterAdded:Wait()
 	local hum = character:FindFirstChildOfClass("Humanoid")
-	if tool.Parent == player.Backpack and hum then hum:EquipTool(tool); task.wait(0.2) end
+	if tool.Parent == player.Backpack and hum then hum:EquipTool(tool); task.wait(0.4) end
 	endpoint = endpoint or getSyncEndpoint(tool)
 	if not endpoint then return 24, 14, 0.45, 999 end
 
@@ -718,7 +715,6 @@ local function startRenderLoop(cols, rows)
 			end
 			if mcCam.y <= groundY then mcCam.y = groundY; mcCam.vy = 0; mcCam.grounded = true end
 		end
-
 		if isPaused or inFlight > 0 or not activeEndpoint or (os.clock() - lastUpdate < 0.045) then return end
 		lastUpdate = os.clock()
 
@@ -751,19 +747,6 @@ local function startRenderLoop(cols, rows)
 						colOut = Color3.fromRGB(120, 185, 250)
 					end
 					if c == midCol and r == midRow then colOut = WHITE end
-				elseif currentMode == "Flamingo" then
-					if r <= math.max(1, math.floor(rows * 0.1)) then
-						colOut = (c <= ((t * 5) % cols)) and Color3.fromRGB(230, 30, 30) or Color3.fromRGB(60, 60, 65)
-					else
-						local nx = ((c / cols) * 2 - 1) - math.sin(t * 20) * 0.06
-						local ny = ((r / rows) * 2 - 1) - math.cos(t * 16) * 0.05
-						if math.abs(nx) < 0.28 and ny > 0.05 and ny < 0.65 then
-							colOut = Color3.fromRGB(245, 205, 48)
-							if math.abs(nx) < 0.14 and ny > 0.12 and ny < 0.34 and (math.floor(t * 8) % 2 == 0) then colOut = Color3.fromRGB(185, 25, 25)
-							elseif math.abs(math.abs(nx) - 0.1) < 0.04 and math.abs(ny - 0.46) < 0.05 then colOut = BLACK end
-						elseif math.abs(nx) < 0.44 and ny <= 0.05 and ny > -0.75 then colOut = Color3.fromRGB(215, 40, 40)
-						else colOut = Color3.fromRGB(130, 195, 255) end
-					end
 				elseif currentMode == "Notepad" then
 					colOut = Color3.fromRGB(245, 247, 252)
 					local lineIdx = math.floor((rows - r) / 8)
@@ -845,13 +828,28 @@ local function buildCustomServerScreen(cols, rows, pixelSize)
 	if renderConnection then renderConnection:Disconnect(); renderConnection = nil end
 
 	local tool, ep = findBuildingTool()
-	if not tool then return end
+	if not tool then
+		checkButton.Text = "Equip F3X First!"
+		checkButton.BackgroundColor3 = Color3.fromRGB(170, 50, 50)
+		return
+	end
+
 	local character = player.Character or player.CharacterAdded:Wait()
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
-	if tool.Parent == player.Backpack and humanoid then humanoid:EquipTool(tool); task.wait(0.2) end
+	if tool.Parent == player.Backpack and humanoid then
+		humanoid:EquipTool(tool)
+		task.wait(0.45)
+	end
 
 	activeEndpoint = ep or getSyncEndpoint(tool)
-	if not activeEndpoint then return end
+	if not activeEndpoint then
+		checkButton.Text = "No ServerEndpoint!"
+		checkButton.BackgroundColor3 = Color3.fromRGB(170, 50, 50)
+		return
+	end
+
+	checkButton.Text = "Spawning " .. cols .. "x" .. rows .. "..."
+	checkButton.BackgroundColor3 = Color3.fromRGB(45, 145, 85)
 
 	activeCols, activeRows = cols, rows
 	panelTitle.Text = cols .. "x" .. rows .. " (" .. pixelSize .. " stud) Screen"
@@ -896,7 +894,7 @@ local function buildCustomServerScreen(cols, rows, pixelSize)
 		end
 	end
 
-	local waveSize = 65
+	local waveSize = 55
 	for startIdx = 1, #coords, waveSize do
 		local endIdx = math.min(startIdx + waveSize - 1, #coords)
 		local doneInWave = 0
@@ -905,10 +903,10 @@ local function buildCustomServerScreen(cols, rows, pixelSize)
 		for i = startIdx, endIdx do
 			local info = coords[i]
 			task.spawn(function()
-				local spawnPos = info.cframe * CFrame.new(0, 55, 0)
+				local spawnPos = info.cframe * CFrame.new(0, 45, 0)
 				local ok, part = pcall(function() return activeEndpoint:InvokeServer("CreatePart", "Normal", spawnPos, workspace) end)
 				if not ok or not part then
-					task.wait(0.1)
+					task.wait(0.15)
 					ok, part = pcall(function() return activeEndpoint:InvokeServer("CreatePart", "Normal", spawnPos, workspace) end)
 				end
 				if ok and part then
@@ -926,9 +924,16 @@ local function buildCustomServerScreen(cols, rows, pixelSize)
 		end
 
 		local t0 = os.clock()
-		while doneInWave < targetInWave and (os.clock() - t0 < 2.5) do task.wait() end
+		while doneInWave < targetInWave and (os.clock() - t0 < 2.8) do task.wait() end
+		checkButton.Text = "Built " .. #gridMap .. "/" .. #coords
 	end
 
+	if #gridMap == 0 then
+		checkButton.Text = "CreatePart Blocked!"
+		checkButton.BackgroundColor3 = Color3.fromRGB(170, 50, 50)
+		task.wait(2.5)
+		checkButton.Text = "Check Inventory"
+		checkButton.BackgroundColor3
 	for i = 1, #gridMap, 350 do
 		local resizeBatch, anchorBatch, collisionBatch, materialBatch = {}, {}, {}, {}
 		for j = i, math.min(i + 349, #gridMap) do
@@ -946,12 +951,13 @@ local function buildCustomServerScreen(cols, rows, pixelSize)
 
 	applyLocalVisibility()
 	isActivated, isPaused = true, false
+	checkButton.Text = "Check Inventory"
+	checkButton.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
 	btnTogglePlay.Text = "Stop / Pause"
 	btnTogglePlay.BackgroundColor3 = Color3.fromRGB(185, 55, 55)
 	if not isUiHidden then controlPanel.Visible = true end
 	startRenderLoop(cols, rows)
 end
-
 btnAutoBuild.MouseButton1Click:Connect(function()
 	local c = tonumber(boxCols.Text) or 32
 	local r = tonumber(boxRows.Text) or 18
