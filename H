@@ -893,39 +893,6 @@ local function createF3XScreen(tool, endpoint, customCols, customRows, customPix
 					task.spawn(function() pcall(function() endpoint:InvokeServer("SyncColor", subBatch) end) end)
 				end
 				isUpdating
-				elseif currentMode == "RainbowWave" then
-					local wave = math.sin(entry.col * 0.2 - t * 4) * 3.5
-					sampledColor = Color3.fromHSV(((entry.col / cols) + (entry.row + wave) * 0.025 - t * 0.25) % 1, 0.85, 1)
-
-				elseif currentMode == "OceanWave" then
-					local waveHeight = (rows * 0.5) + math.sin(entry.col * 0.18 - t * 3.5) * (rows * 0.22) + math.cos(entry.col * 0.1 + t * 2) * 2
-					if entry.row <= waveHeight - 1.6 then sampledColor = Color3.fromRGB(15, 85, 175)
-					elseif entry.row <= waveHeight then sampledColor = Color3.fromRGB(185, 240, 255)
-					else sampledColor = Color3.fromRGB(12, 22, 45) end
-
-				elseif currentMode == "Plasma" then
-					local v = math.sin(entry.col * 0.15 + t * 3) + math.sin(entry.row * 0.22 + t * 2.5) + math.sin((entry.col + entry.row) * 0.11 - t * 3)
-					sampledColor = Color3.fromHSV(((v + 3) / 6) % 1, 0.9, 0.95)
-
-				elseif currentMode == "Matrix" then
-					local colSeed = (entry.col * 7.13) % rows
-					local dropPos = rows - ((t * (11 + (entry.col % 6)) + colSeed) % (rows + 8))
-					local dist = entry.row - dropPos
-					if dist >= 0 and dist < 1.6 then sampledColor = Color3.fromRGB(190, 255, 190)
-					elseif dist >= 1.6 and dist < 10 then
-						local fade = 1 - (dist / 10)
-						sampledColor = Color3.fromRGB(0, math.floor(220 * fade), math.floor(55 * fade))
-					else sampledColor = Color3.fromRGB(5, 15, 8) end
-				end
-
-				local quantized = Color3.fromRGB(math.floor(sampledColor.R * 255), math.floor(sampledColor.G * 255), math.floor(sampledColor.B * 255))
-				if quantized ~= entry.lastColor then
-					entry.lastColor = quantized
-					table.insert(colorBatch, { Part = entry.part, Color = quantized, UnionColoring = true })
-				end
-			end
-		end
-
 		if #colorBatch > 0 then
 			task.spawn(function()
 				for i = 1, #colorBatch, 250 do
