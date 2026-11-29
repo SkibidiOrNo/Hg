@@ -96,7 +96,7 @@ panelCorner.Parent = controlPanel
 local panelTitle = Instance.new("TextLabel")
 panelTitle.Size = UDim2.new(1, 0, 0, 26)
 panelTitle.BackgroundTransparency = 1
-panelTitle.Text = "Server Screen Controls (Drag)"
+panelTitle.Text = "High-FPS Server Screen (Drag)"
 panelTitle.TextColor3 = Color3.fromRGB(220, 225, 240)
 panelTitle.Font = Enum.Font.SourceSansBold
 panelTitle.TextSize = 16
@@ -181,59 +181,43 @@ btnTogglePlay.MouseButton1Click:Connect(function()
 end)
 local targetKeywords = { "building tools", "f3x", "fork3x", "forkf3x", "fork", "btools" }
 
-local function extractEndpointFromTool(tool)
-	-- 1. Official F3X "Building Tools" structure: SyncAPI -> ServerEndpoint
+local function getSyncEndpoint(tool)
 	local syncApi = tool:FindFirstChild("SyncAPI", true)
 	if syncApi then
 		local ep = syncApi:FindFirstChild("ServerEndpoint") or syncApi:FindFirstChildWhichIsA("RemoteFunction", true)
 		if ep and ep:IsA("RemoteFunction") then return ep end
 	end
-
-	-- 2. Check for any RemoteFunction anywhere inside "Building Tools"
 	for _, desc in ipairs(tool:GetDescendants()) do
-		if desc:IsA("RemoteFunction") then
-			return desc
-		end
+		if desc:IsA("RemoteFunction") then return desc end
 	end
-
-	-- 3. Some versions of Building Tools place SyncAPI / ServerEndpoint in ReplicatedStorage
 	local repSync = ReplicatedStorage:FindFirstChild("SyncAPI", true)
 	if repSync then
 		local ep = repSync:FindFirstChild("ServerEndpoint") or repSync:FindFirstChildWhichIsA("RemoteFunction", true)
 		if ep and ep:IsA("RemoteFunction") then return ep end
 	end
-
 	return nil
 end
 
-local function findBuildingToolAndEndpoint()
+local function findBuildingTool()
 	local containers = { player.Character, player:FindFirstChild("Backpack") }
-	local bestTool = nil
-
 	for _, keyword in ipairs(targetKeywords) do
 		for _, container in ipairs(containers) do
 			if container then
 				for _, item in ipairs(container:GetChildren()) do
 					if (item:IsA("Tool") or item:IsA("HopperBin")) and string.find(string.lower(item.Name), keyword, 1, true) then
-						local ep = extractEndpointFromTool(item)
-						if ep then
-							return item, ep
-						elseif not bestTool then
-							bestTool = item
-						end
+						return item, getSyncEndpoint(item)
 					end
 				end
 			end
 		end
 	end
-
-	return bestTool, nil
+	return nil, nil
 end
 
 task.spawn(function()
 	while screenGui.Parent do
 		task.wait(0.4)
-		local tool = findBuildingToolAndEndpoint()
+		local tool = findBuildingTool()
 		if not tool then
 			if controlPanel.Visible then controlPanel.Visible = false end
 		elseif isActivated and not isUiHidden and not controlPanel.Visible then
@@ -248,42 +232,35 @@ local function createServerScreen(tool, endpoint)
 		renderConnection = nil
 	end
 
-	-- Equip "Building Tools" so F3X initializes its server scripts
 	local character = player.Character or player.CharacterAdded:Wait()
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	if tool.Parent == player.Backpack and humanoid then
 		humanoid:EquipTool(tool)
-		task.wait(0.3)
-	end
-
-	-- Re-scan after equipping in case "Building Tools" unpacked SyncAPI on equip
-	if not endpoint then
-		endpoint = extractEndpointFromTool(tool)
+		task.wait(0.25)
 	end
 
 	if not endpoint then
-		checkButton.Text = "No Endpoint in " .. tool.Name
-		checkButton.BackgroundColor3 = Color3.fromRGB(200, 130, 30)
+		endpoint = getSyncEndpoint(tool)
+	end
+	if not endpoint then
+		checkButton.Text = "Missing SyncAPI!"
+		checkButton.BackgroundColor3 = Color3.fromRGB(170, 50, 50)
 		return
 	end
 
 	if #createdParts > 0 then
-		for i = 1, #createdParts, 250 do
-			local chunk = {}
-			for j = i, math.min(i + 249, #createdParts) do table.insert(chunk, createdParts[j]) end
-			pcall(function() endpoint:InvokeServer("Remove", chunk) end)
-		end
+		pcall(function() endpoint:InvokeServer("Remove", createdParts) end)
 		createdParts = {}
 	end
 	gridMap = {}
 
 	local rootPart = character:WaitForChild("HumanoidRootPart")
 
-	-- Sharp 48 x 27 = 1,296 server-visible pixels at 0.3 x 0.3 x 0.3 studs
-	local cols = 48
-	local rows = 27
-	local pixelSize = 0.3
-	local screenOrigin = rootPart.CFrame * CFrame.new(0, 1.5, -17)
+	-- Fast, sharp 36 x 20 = 720 square pixels (0.35 x 0.35 x 0.35 studs) for high server FPS
+	local cols = 36
+	local rows = 20
+	local pixelSize = 0.35
+	local screenOrigin = rootPart.CFrame * CFrame.new(0, 1.5, -16)
 
 	local coords = {}
 	for r = 1, rows do
@@ -299,8 +276,8 @@ local function createServerScreen(tool, endpoint)
 		end
 	end
 
-	-- Spawn in steady 60-block waves so zero blocks drop and host stays smooth
-	local waveSize = 60
+	-- Spawn in fast 72-block waves with retry (10 quick waves total)
+	local waveSize = 72
 	for startIdx = 1, #coords, waveSize do
 		local endIdx = math.min(startIdx + waveSize - 1, #coords)
 		local doneInWave = 0
@@ -314,7 +291,7 @@ local function createServerScreen(tool, endpoint)
 					return endpoint:InvokeServer("CreatePart", "Normal", spawnPos, workspace)
 				end)
 				if not ok or not part then
-					task.wait(0.15)
+					task.wait(0.1)
 					ok, part = pcall(function()
 						return endpoint:InvokeServer("CreatePart", "Normal", spawnPos, workspace)
 					end)
@@ -334,24 +311,24 @@ local function createServerScreen(tool, endpoint)
 		end
 
 		local t0 = os.clock()
-		while doneInWave < targetInWave and (os.clock() - t0 < 3.5) do
+		while doneInWave < targetInWave and (os.clock() - t0 < 2.5) do
 			task.wait()
 		end
-		task.wait(0.05)
 	end
 
-	for i = 1, #gridMap, 250 do
+	-- Snap all 720 cubes into exact 0.35 x 0.35 x 0.35 grid in 2 parallel batches
+	for i = 1, #gridMap, 360 do
 		local resizeBatch, anchorBatch, collisionBatch, materialBatch = {}, {}, {}, {}
-		for j = i, math.min(i + 249, #gridMap) do
+		for j = i, math.min(i + 359, #gridMap) do
 			local entry = gridMap[j]
 			table.insert(anchorBatch, { Part = entry.part, Anchored = true })
 			table.insert(collisionBatch, { Part = entry.part, CanCollide = false })
 			table.insert(materialBatch, { Part = entry.part, Material = Enum.Material.SmoothPlastic })
 			table.insert(resizeBatch, { Part = entry.part, CFrame = entry.cframe, Size = Vector3.new(pixelSize, pixelSize, pixelSize) })
 		end
-		pcall(function() endpoint:InvokeServer("SyncAnchor", anchorBatch) end)
-		pcall(function() endpoint:InvokeServer("SyncCollision", collisionBatch) end)
-		pcall(function() endpoint:InvokeServer("SyncMaterial", materialBatch) end)
+		task.spawn(function() pcall(function() endpoint:InvokeServer("SyncAnchor", anchorBatch) end) end)
+		task.spawn(function() pcall(function() endpoint:InvokeServer("SyncCollision", collisionBatch) end) end)
+		task.spawn(function() pcall(function() endpoint:InvokeServer("SyncMaterial", materialBatch) end) end)
 		pcall(function() endpoint:InvokeServer("SyncResize", resizeBatch) end)
 	end
 
@@ -461,8 +438,8 @@ local function createServerScreen(tool, endpoint)
 			return (fig or ring) and WHITE or BLACK
 		elseif scene == 11 then
 			local fig = inFigure(nx, ny, -0.25, -0.05, 0.85, -0.1, 0.4, "witch")
-			local leafX = ((col * 13 + math.floor(p * 45)) % 48) / 24 - 1
-			local leafY = 1 - (((row * 19 + math.floor(p * 60)) % 27) / 13.5)
+			local leafX = ((col * 13 + math.floor(p * 45)) % 36) / 18 - 1
+			local leafY = 1 - (((row * 19 + math.floor(p * 60)) % 20) / 10)
 			local leaf = math.abs(nx - leafX) < 0.08 and math.abs(ny - leafY) < 0.06
 			return (fig or leaf) and BLACK or WHITE
 		elseif scene == 12 then
@@ -572,12 +549,13 @@ local function createServerScreen(tool, endpoint)
 		return nil
 	end
 
-	local lastUpdate, isUpdating = 0, false
+	-- High-FPS non-blocking network pipeline (~18 FPS target with parallel packet bursts)
+	local lastUpdate = 0
+	local activePackets = 0
 
 	renderConnection = RunService.Heartbeat:Connect(function()
-		if isPaused or isUpdating or (os.clock() - lastUpdate < 0.16) then return end
+		if isPaused or activePackets > 2 or (os.clock() - lastUpdate < 0.055) then return end
 		lastUpdate = os.clock()
-		isUpdating = true
 
 		local t = os.clock()
 		local viewportSize = camera.ViewportSize
@@ -626,40 +604,41 @@ local function createServerScreen(tool, endpoint)
 					sampledColor = getBadApplePixel(entry.col, entry.row, t)
 
 				elseif currentMode == "RainbowWave" then
-					local wave = math.sin(entry.col * 0.18 - t * 4) * 4
-					sampledColor = Color3.fromHSV(((entry.col / cols) + (entry.row + wave) * 0.02 - t * 0.25) % 1, 0.85, 1)
+					local wave = math.sin(entry.col * 0.22 - t * 4) * 3.2
+					sampledColor = Color3.fromHSV(((entry.col / cols) + (entry.row + wave) * 0.028 - t * 0.25) % 1, 0.85, 1)
 
 				elseif currentMode == "OceanWave" then
-					local waveHeight = 13.5 + math.sin(entry.col * 0.15 - t * 3.5) * 6 + math.cos(entry.col * 0.08 + t * 2) * 2.2
-					if entry.row <= waveHeight - 1.8 then sampledColor = Color3.fromRGB(15, 85, 175)
+					local waveHeight = 10 + math.sin(entry.col * 0.2 - t * 3.5) * 4.5 + math.cos(entry.col * 0.1 + t * 2) * 1.8
+					if entry.row <= waveHeight - 1.4 then sampledColor = Color3.fromRGB(15, 85, 175)
 					elseif entry.row <= waveHeight then sampledColor = Color3.fromRGB(185, 240, 255)
 					else sampledColor = Color3.fromRGB(12, 22, 45) end
 
 				elseif currentMode == "Plasma" then
-					local v = math.sin(entry.col * 0.12 + t * 3) + math.sin(entry.row * 0.18 + t * 2.5) + math.sin((entry.col + entry.row) * 0.09 - t * 3)
+					local v = math.sin(entry.col * 0.16 + t * 3) + math.sin(entry.row * 0.24 + t * 2.5) + math.sin((entry.col + entry.row) * 0.12 - t * 3)
 					sampledColor = Color3.fromHSV(((v + 3) / 6) % 1, 0.9, 0.95)
 
 				elseif currentMode == "Matrix" then
-					local colSeed = (entry.col * 7.13) % 27
-					local dropPos = rows - ((t * (12 + (entry.col % 6)) + colSeed) % (rows + 9))
+					local colSeed = (entry.col * 7.13) % 20
+					local dropPos = rows - ((t * (10 + (entry.col % 5)) + colSeed) % (rows + 7))
 					local dist = entry.row - dropPos
-					if dist >= 0 and dist < 1.8 then sampledColor = Color3.fromRGB(190, 255, 190)
-					elseif dist >= 1.8 and dist < 11 then
-						local fade = 1 - (dist / 11)
+					if dist >= 0 and dist < 1.5 then sampledColor = Color3.fromRGB(190, 255, 190)
+					elseif dist >= 1.5 and dist < 9 then
+						local fade = 1 - (dist / 9)
 						sampledColor = Color3.fromRGB(0, math.floor(220 * fade), math.floor(55 * fade))
 					else sampledColor = Color3.fromRGB(5, 15, 8) end
 				end
 
-				local qr = math.floor(sampledColor.R * 31 + 0.5) * 8
-				local qg = math.floor(sampledColor.G * 31 + 0.5) * 8
-				local qb = math.floor(sampledColor.B * 31 + 0.5) * 8
+				-- 16-step color quantization for ultra-fast network updates
+				local qr = math.floor(sampledColor.R * 15 + 0.5) * 17
+				local qg = math.floor(sampledColor.G * 15 + 0.5) * 17
+				local qb = math.floor(sampledColor.B * 15 + 0.5) * 17
 				local key = qr .. "_" .. qg .. "_" .. qb
 
 				if key ~= entry.lastKey then
 					entry.lastKey = key
 					table.insert(colorBatch, {
 						Part = entry.part,
-						Color = Color3.fromRGB(math.min(255, qr), math.min(255, qg), math.min(255, qb)),
+						Color = Color3.fromRGB(qr, qg, qb),
 						UnionColoring = true
 					})
 				end
@@ -667,29 +646,28 @@ local function createServerScreen(tool, endpoint)
 		end
 
 		if #colorBatch > 0 then
-			task.spawn(function()
-				for i = 1, #colorBatch, 300 do
-					local subBatch = {}
-					for j = i, math.min(i + 299, #colorBatch) do table.insert(subBatch, colorBatch[j]) end
+			for i = 1, #colorBatch, 360 do
+				local subBatch = {}
+				for j = i, math.min(i + 359, #colorBatch) do table.insert(subBatch, colorBatch[j]) end
+				activePackets += 1
+				task.spawn(function()
 					pcall(function() endpoint:InvokeServer("SyncColor", subBatch) end)
-				end
-				isUpdating = false
-			end)
-		else
-			isUpdating = false
+					activePackets = math.max(0, activePackets - 1)
+				end)
+			end
 		end
 	end)
 end
 
 checkButton.MouseButton1Click:Connect(function()
-	local tool, endpoint = findBuildingToolAndEndpoint()
+	local tool, endpoint = findBuildingTool()
 	if tool then
 		checkButton.Text = "Equipping & Building..."
 		checkButton.BackgroundColor3 = Color3.fromRGB(45, 160, 75)
 		task.spawn(function() createServerScreen(tool, endpoint) end)
 	else
 		isActivated, controlPanel.Visible = false, false
-		checkButton.Text = "No F3X/Fork3X Found"
+		checkButton.Text = "No SyncAPI Tool Found"
 		checkButton.BackgroundColor3 = Color3.fromRGB(170, 50, 50)
 	end
 
