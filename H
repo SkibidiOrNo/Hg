@@ -141,6 +141,7 @@ local isActivated, isPaused, isUiHidden = false, false, false
 local currentMode = "Capture"
 local renderConnection = nil
 local createdParts, gridMap = {}, {}
+local badAppleStart = os.clock()
 
 hideGuiBtn.MouseButton1Click:Connect(function()
 	isUiHidden = not isUiHidden
@@ -159,6 +160,7 @@ end)
 
 local function setMode(newMode)
 	currentMode = newMode
+	if newMode == "BadApple" then badAppleStart = os.clock() end
 	for modeName, btn in pairs(presetButtons) do
 		btn.BackgroundColor3 = (modeName == newMode) and Color3.fromRGB(50, 120, 200) or Color3.fromRGB(45, 45, 60)
 	end
@@ -230,9 +232,10 @@ local function createF3XScreen(tool, endpoint)
 	local character = player.Character or player.CharacterAdded:Wait()
 	local rootPart = character:WaitForChild("HumanoidRootPart")
 
-	local cols = 40
-	local rows = 24
-	local pixelSize = 0.35
+	-- Ultra-High Density: 50 x 30 = 1,500 square cube pixels at 0.28 x 0.28 x 0.28 studs
+	local cols = 50
+	local rows = 30
+	local pixelSize = 0.28
 	local screenOrigin = rootPart.CFrame * CFrame.new(0, 1.5, -16)
 
 	local coords = {}
@@ -249,7 +252,8 @@ local function createF3XScreen(tool, endpoint)
 		end
 	end
 
-	local waveSize = 50
+	-- Spawn in reliable 65-block waves with automatic retry so all 1,500 pixels build
+	local waveSize = 65
 	for startIdx = 1, #coords, waveSize do
 		local endIdx = math.min(startIdx + waveSize - 1, #coords)
 		local doneInWave = 0
@@ -258,7 +262,7 @@ local function createF3XScreen(tool, endpoint)
 		for i = startIdx, endIdx do
 			local info = coords[i]
 			task.spawn(function()
-				local spawnPos = info.cframe * CFrame.new(0, 50, 0)
+				local spawnPos = info.cframe * CFrame.new(0, 55, 0)
 				local ok, part = pcall(function()
 					return endpoint:InvokeServer("CreatePart", "Normal", spawnPos, workspace)
 				end)
@@ -283,10 +287,10 @@ local function createF3XScreen(tool, endpoint)
 		end
 
 		local t0 = os.clock()
-		while doneInWave < targetInWave and (os.clock() - t0 < 3) do
+		while doneInWave < targetInWave and (os.clock() - t0 < 3.5) do
 			task.wait()
 		end
-		task.wait(0.05)
+		task.wait(0.04)
 	end
 
 	for i = 1, #gridMap, 250 do
@@ -308,13 +312,150 @@ local function createF3XScreen(tool, endpoint)
 	btnTogglePlay.Text = "Stop / Pause"
 	btnTogglePlay.BackgroundColor3 = Color3.fromRGB(185, 55, 55)
 	if not isUiHidden then controlPanel.Visible = true end
-	local excludeList = { character }
-	for _, p in ipairs(createdParts) do table.insert(excludeList, p) end
+	local BLACK = Color3.fromRGB(12, 12, 14)
+	local WHITE = Color3.fromRGB(248, 248, 250)
 
-	local rayParams = RaycastParams.new()
-	rayParams.FilterType = Enum.RaycastFilterType.Exclude
-	rayParams.FilterDescendantsInstances = excludeList
+	local function inFigure(nx, ny, cx, cy, s, armL, armR, hatType)
+		local x = (nx - cx) / s
+		local y = (ny - cy) / s
+		local head = math.sqrt(x^2 + (y - 0.55)^2) < 0.22
+		local torso = math.abs(x) < 0.14 and y >= 0.0 and y <= 0.36
+		local skirt = (y < 0.0 and y > -0.78) and (math.abs(x) < (0.15 + (-y) * 0.52))
+		local lArm = (x < -0.1 and x > -0.68) and (math.abs(y - (0.28 + x * armL)) < 0.07)
+		local rArm = (x > 0.1 and x < 0.68) and (math.abs(y - (0.28 - x * armR)) < 0.07)
+		local hat = false
+		if hatType == "bow" then
+			hat = (math.abs(x) < 0.42 and y > 0.68 and y < 0.88 and math.abs(x) > 0.06)
+		elseif hatType == "witch" then
+			hat = (math.abs(x) < 0.48 and y > 0.68 and y < 0.76) or (y >= 0.76 and y < 1.08 and math.abs(x - 0.1) < (1.08 - y) * 0.8)
+		elseif hatType == "ears" then
+			hat = (math.abs(x + 0.12) < 0.07 and y > 0.72 and y < 1.15) or (math.abs(x - 0.12) < 0.07 and y > 0.72 and y < 1.15)
+		end
+		return head or torso or skirt or lArm or rArm or hat
+	end
 
+	local function getBadApplePixel(col, row, t)
+		local nx = ((col - 0.5) / cols) * 2 - 1
+		local ny = ((row - 0.5) / rows) * 2 - 1
+		local elapsed = (t - badAppleStart) % 120
+		local scene = math.floor(elapsed / 7.5)
+		local p = (elapsed % 7.5) / 7.5
+
+		if scene == 0 then
+			local fig = inFigure(nx, ny, -0.15 + p * 0.1, -0.05, 1.05, -0.2, 0.35, "bow")
+			local apple = math.sqrt((nx - 0.25)^2 + (ny - 0.18)^2) < 0.16
+			return (fig or apple) and BLACK or WHITE
+		elseif scene == 1 then
+			local spin = p * 8
+			local r = 0.28 + 0.04 * math.sin(spin * 2)
+			local d = math.sqrt(nx^2 + (ny - (0.1 - p * 0.25))^2)
+			local stem = math.abs(nx - math.sin(spin) * 0.15) < 0.04 and ny > 0.2 and ny < 0.45
+			local inv = p > 0.65 and (nx < (p - 0.65) * 6 - 1)
+			local hit = d < r or stem
+			if inv then hit = not hit end
+			return hit and BLACK or WHITE
+		elseif scene == 2 then
+			local bx = -0.6 + p * 1.25
+			local by = 0.28 + math.sin(p * 10) * 0.06
+			local witch = inFigure(nx, ny, bx, by - 0.05, 0.55, 0.4, -0.3, "witch")
+			local broom = math.abs(ny - (by - 0.22)) < 0.035 and math.abs(nx - bx) < 0.52
+			local bristles = (nx < bx - 0.35 and nx > bx - 0.62) and (math.abs(ny - (by - 0.22)) < (bx - 0.35 - nx) * 0.55)
+			local mansion = (nx < -0.25 and ny < -0.45) or (nx < -0.55 and ny < -0.2)
+			local star = ((col * 17 + row * 31) % 53 == 0) and ny > -0.2
+			return (witch or broom or bristles or mansion or star) and WHITE or BLACK
+		elseif scene == 3 then
+			local hand = (nx > 0.15 and math.abs(ny - 0.45) < 0.07)
+			local watchY = 0.35 - p * 0.85
+			local watch = math.sqrt((nx - 0.15)^2 + (ny - watchY)^2) < 0.14
+			local knife = math.abs(ny + 0.35) < 0.03 and math.abs(nx - (-0.8 + p * 1.6)) < 0.25
+			local hit = hand or watch or knife
+			if p > 0.55 then hit = not hit end
+			return hit and WHITE or BLACK
+		elseif scene == 4 then
+			local fig = inFigure(nx, ny, 0, -0.05, 0.9, 0.3, 0.3, "witch")
+			local wingArc = math.abs(ny - (0.15 + math.abs(nx) * 0.28)) < 0.05 and math.abs(nx) < 0.92
+			local crystal = (math.abs((nx * 10) % 2 - 1) < 0.35) and (ny < 0.15 + math.abs(nx) * 0.28) and (ny > -0.15 + math.abs(nx) * 0.28) and math.abs(nx) > 0.22
+			local hit = fig or wingArc or crystal
+			if math.floor(p * 6) % 2 == 1 then hit = not hit end
+			return hit and BLACK or WHITE
+		elseif scene == 5 then
+			local slashWidth = math.max(0.02, 0.35 - math.abs(p - 0.35))
+			local slash = math.abs(ny) < slashWidth and p < 0.55
+			local fig = inFigure(nx, ny, -0.25, -0.08, 0.85, -0.1, 0.8, "bow")
+			local ghost = math.sqrt((nx - 0.45)^2 + (ny - (0.4 + math.sin(p * 8) * 0.12))^2) < 0.14
+			return (slash or fig or ghost) and WHITE or BLACK
+		elseif scene == 6 then
+			local fig = inFigure(nx, ny, 0, -0.05, 0.95, 0.9, -0.2, "bow")
+			local sword = math.abs(nx) < 0.045 and ny > 0.25 and ny < 0.95
+			local hit = fig or sword
+			if nx > 0 then hit = not hit end
+			return hit and BLACK or WHITE
+		elseif scene == 7 then
+			local moon = math.sqrt((nx + 0.45)^2 + (ny - 0.42)^2) < 0.48
+			local fig = inFigure(nx, ny, 0.35, -0.1, 0.9, 0.45, -0.2, "witch")
+			return (moon or fig) and WHITE or BLACK
+		elseif scene == 8 then
+			local fig = inFigure(nx, ny, 0, -0.1, 0.95, 0.15, 0.15, "witch")
+			local flameH = 0.2 + p * 0.95
+			local f1 = math.abs(nx + 0.55) < (0.16 * (1 - p * 0.4)) and ny > 0.15 and ny < flameH
+			local f2 = math.abs(nx - 0.55) < (0.16 * (1 - p * 0.4)) and ny > 0.15 and ny < flameH
+			if p > 0.82 then return WHITE end
+			return (fig or f1 or f2) and WHITE or BLACK
+		elseif scene == 9 then
+			local bounce = math.abs(math.sin(p * 18)) * 0.08
+			local f1 = inFigure(nx, ny, -0.58, -0.1 + bounce, 0.65, 0.2, 0.2, "witch")
+			local f2 = inFigure(nx, ny, 0.0, -0.1 - bounce, 0.65, 0.5, 0.5, "witch")
+			local f3 = inFigure(nx, ny, 0.58, -0.1 + bounce, 0.65, 0.7, -0.2, "witch")
+			return (f1 or f2 or f3) and BLACK or WHITE
+		elseif scene == 10 then
+			local fig = inFigure(nx, ny, 0, -0.15, 0.95, 0.3, 0.3, "ears")
+			local dist = math.sqrt(nx^2 + ny^2)
+			local ring = math.abs((dist * 8 - p * 12) % 2 - 1) < 0.25 and dist > 0.55
+			return (fig or ring) and WHITE or BLACK
+		elseif scene == 11 then
+			local fig = inFigure(nx, ny, -0.25, -0.05, 0.85, -0.1, 0.4, "witch")
+			local leafX = ((col * 13 + math.floor(p * 45)) % 50) / 25 - 1
+			local leafY = 1 - (((row * 19 + math.floor(p * 60)) % 30) / 15)
+			local leaf = math.abs(nx - leafX) < 0.08 and math.abs(ny - leafY) < 0.06
+			return (fig or leaf) and BLACK or WHITE
+		elseif scene == 12 then
+			local lidOpen = math.sin(p * math.pi) * 0.55
+			local inEye = math.abs(ny) < ((1 - nx^2) * lidOpen)
+			local pupil = math.sqrt(nx^2 + ny^2) < (lidOpen * 0.65)
+			return (inEye and not pupil) and BLACK or WHITE
+		elseif scene == 13 then
+			local fig = inFigure(nx, ny, 0.15, -0.12, 0.9, 0.7, 0.5, "bow")
+			local gourd1 = math.sqrt((nx + 0.25)^2 + (ny - 0.38)^2) < 0.22
+			local gourd2 = math.sqrt((nx + 0.18)^2 + (ny - 0.12)^2) < 0.15
+			local chain = math.abs(nx + 0.38) < 0.03 and ny < 0.25
+			return (fig or gourd1 or gourd2 or chain) and BLACK or WHITE
+		elseif scene == 14 then
+			local fig = inFigure(nx, ny, -0.2 + p * 0.25, -0.05, 0.9, 0.35, -0.1, "bow")
+			local doll = inFigure(nx, ny, 0.25, 0.05 - p * 0.3, 0.42, 0.2, 0.2, "bow")
+			local hit = fig or doll
+			if p > 0.6 then hit = not hit end
+			return hit and BLACK or WHITE
+		else
+			if p < 0.65 then
+				local angle = p * 14
+				local rx = nx * math.cos(angle) - ny * math.sin(angle)
+				local ry = nx * math.sin(angle) + ny * math.cos(angle)
+				if math.sqrt(rx^2 + ry^2) > 0.85 then return BLACK end
+				local isBlack = rx < 0
+				local dTop = math.sqrt(rx^2 + (ry - 0.42)^2)
+				local dBot = math.sqrt(rx^2 + (ry + 0.42)^2)
+				if dTop < 0.42 then isBlack = true end
+				if dBot < 0.42 then isBlack = false end
+				if dTop < 0.13 then isBlack = false end
+				if dBot < 0.13 then isBlack = true end
+				return isBlack and BLACK or WHITE
+			else
+				local fig = inFigure(nx, ny, -0.2, -0.05, 1.0, -0.2, 0.35, "bow")
+				local apple = math.sqrt((nx - 0.22)^2 + (ny - 0.18)^2) < 0.16
+				return (fig or apple) and BLACK or WHITE
+			end
+		end
+	end
 	local terrainColors = {
 		[Enum.Material.Water] = Color3.fromRGB(45, 130, 190),
 		[Enum.Material.Grass] = Color3.fromRGB(75, 135, 65),
@@ -323,92 +464,69 @@ local function createF3XScreen(tool, endpoint)
 		[Enum.Material.Snow] = Color3.fromRGB(240, 245, 250),
 	}
 
-	-- Pure black & white helper for Bad Apple!! silhouette scenes
-	local BLACK = Color3.fromRGB(12, 12, 14)
-	local WHITE = Color3.fromRGB(248, 248, 250)
-
-	local function getBadApplePixel(col, row, t)
-		-- Normalized coordinates: nx in [-1, 1], ny in [-1, 1]
-		local nx = ((col - 0.5) / cols) * 2 - 1
-		local ny = ((row - 0.5) / rows) * 2 - 1
-		local cycle = t % 20
-
-		-- Scene 1 (0-5s): Iconic falling apple with bite & leaf
-		if cycle < 5 then
-			local dropY = 0.25 * math.sin(cycle * 2.2) - 0.05
-			local ax = nx * 1.35
-			local ay = (ny - dropY) * 1.15
-			-- Apple body (two overlapping lobes)
-			local dLeft = math.sqrt((ax + 0.18)^2 + (ay * 1.1)^2)
-			local dRight = math.sqrt((ax - 0.18)^2 + (ay * 1.1)^2)
-			local inApple = (dLeft < 0.48 or dRight < 0.48) and (ay > -0.55 and ay < 0.48)
-			-- Bite taken out of right side after 2.2s
-			local dBite = math.sqrt((ax - 0.52)^2 + (ay - 0.02)^2)
-			if cycle > 2.2 and dBite < 0.26 then inApple = false end
-			-- Stem & leaf
-			local inStem = (math.abs(ax - 0.03 * ay) < 0.045) and (ay >= 0.42 and ay <= 0.72)
-			local inLeaf = ((ax - 0.18)^2 / 0.035 + (ay - 0.62)^2 / 0.008) < 1
-			return (inApple or inStem or inLeaf) and BLACK or WHITE
-
-		-- Scene 2 (5-10s): Spinning Yin-Yang symbol (Reimu / Touhou transition)
-		elseif cycle < 10 then
-			local angle = (cycle - 5) * 3.2
-			local rx = nx * math.cos(angle) - ny * math.sin(angle)
-			local ry = nx * math.sin(angle) + ny * math.cos(angle)
-			local dist = math.sqrt(rx^2 + ry^2)
-			if dist > 0.78 then
-				return BLACK
-			end
-			local isBlackHalf = rx < 0
-			local dTop = math.sqrt(rx^2 + (ry - 0.39)^2)
-			local dBot = math.sqrt(rx^2 + (ry + 0.39)^2)
-			if dTop < 0.39 then isBlackHalf = true end
-			if dBot < 0.39 then isBlackHalf = false end
-			if dTop < 0.12 then isBlackHalf = false end
-			if dBot < 0.12 then isBlackHalf = true end
-			return isBlackHalf and BLACK or WHITE
-
-		-- Scene 3 (10-15s): Dancing silhouette figure with sweeping ribbon & inverted flash
-		elseif cycle < 15 then
-			local phase = cycle - 10
-			local sway = math.sin(phase * 4.5) * 0.25
-			local cx = nx - sway
-			-- Head, torso, flowing skirt & raised arm
-			local inHead = math.sqrt(cx^2 + (ny - 0.45)^2) < 0.19
-			local inTorso = math.abs(cx) < 0.13 and ny >= -0.05 and ny <= 0.30
-			local skirtWidth = 0.14 + (-ny) * 0.48
-			local inSkirt = (ny < -0.05 and ny > -0.75) and (math.abs(cx) < skirtWidth)
-			local armY = 0.18 + math.sin(phase * 6) * 0.22 + math.abs(cx) * 0.45
-			local inArms = math.abs(ny - armY) < 0.065 and math.abs(cx) < 0.62
-			-- Sweeping diagonal shadow wave
-			local waveCut = ny < math.sin(nx * 2.5 - phase * 4) * 0.35 - 0.55
-			local isSilhouette = inHead or inTorso or inSkirt or inArms or waveCut
-			-- Classic Bad Apple color-inversion beat drop every 1.25s
-			local invert = (math.floor(phase / 1.25) % 2 == 1)
-			if invert then isSilhouette = not isSilhouette end
-			return isSilhouette and BLACK or WHITE
-
-		-- Scene 4 (15-20s): Rotating Bad Apple!! sunburst / windmill blades
-		else
-			local phase = cycle - 15
-			local a = math.atan2(ny, nx) + phase * 2.6
-			local blades = math.sin(a * 4) > 0
-			local centerRing = math.sqrt(nx^2 + ny^2) < 0.18
-			if centerRing then return BLACK end
-			return blades and BLACK or WHITE
+	-- Helper: Check if a hit part belongs to ANY player's character
+	local function isPlayerCharacterPart(inst)
+		local model = inst:FindFirstAncestorOfClass("Model")
+		if model and model:FindFirstChildOfClass("Humanoid") then
+			return true
 		end
+		return false
+	end
+
+	-- Helper: Sample visible on-screen GUIs in PlayerGui so they appear on the F3X screen
+	local function getVisibleGuiBoxes()
+		local boxes = {}
+		for _, gui in ipairs(playerGui:GetChildren()) do
+			if gui:IsA("ScreenGui") and gui.Enabled and gui.Name ~= "ToolCheckGui" then
+				for _, obj in ipairs(gui:GetDescendants()) do
+					if obj:IsA("GuiObject") and obj.Visible and obj.BackgroundTransparency < 0.85 then
+						local sz = obj.AbsoluteSize
+						if sz.X >= 14 and sz.Y >= 14 and sz.X < camera.ViewportSize.X * 0.9 then
+							table.insert(boxes, {
+								pos = obj.AbsolutePosition,
+								size = sz,
+								color = obj.BackgroundColor3
+							})
+						end
+					end
+				end
+			end
+		end
+		return boxes
+	end
+
+	-- Raycast helper that automatically skips invisible parts (Transparency >= 0.95)
+	local function raycastSkippingInvisible(origin, direction)
+		local tempIgnore = { character }
+		for _, p in ipairs(createdParts) do table.insert(tempIgnore, p) end
+
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+
+		for _ = 1, 6 do
+			params.FilterDescendantsInstances = tempIgnore
+			local result = workspace:Raycast(origin, direction, params)
+			if not result then return nil end
+			if result.Instance:IsA("BasePart") and result.Instance.Transparency >= 0.95 then
+				table.insert(tempIgnore, result.Instance)
+			else
+				return result
+			end
+		end
+		return nil
 	end
 
 	local lastUpdate, isUpdating = 0, false
 
 	renderConnection = RunService.Heartbeat:Connect(function()
-		if isPaused or isUpdating or (os.clock() - lastUpdate < 0.085) then return end
+		if isPaused or isUpdating or (os.clock() - lastUpdate < 0.09) then return end
 		lastUpdate = os.clock()
 		isUpdating = true
 
 		local t = os.clock()
 		local viewportSize = camera.ViewportSize
 		local colorBatch = {}
+		local guiBoxes = (currentMode == "Capture") and getVisibleGuiBoxes() or {}
 
 		for _, entry in ipairs(gridMap) do
 			if entry.part and entry.part.Parent then
@@ -417,43 +535,64 @@ local function createF3XScreen(tool, endpoint)
 				if currentMode == "Capture" then
 					local screenX = ((entry.col - 0.5) / cols) * viewportSize.X
 					local screenY = (((rows - entry.row) + 0.5) / rows) * viewportSize.Y
-					local unitRay = camera:ViewportPointToRay(screenX, screenY)
-					local rayResult = workspace:Raycast(unitRay.Origin, unitRay.Direction * 500, rayParams)
 
-					if rayResult and rayResult.Instance then
-						local baseColor = rayResult.Instance:IsA("Terrain")
-							and (terrainColors[rayResult.Material] or Color3.fromRGB(90, 120, 80))
-							or rayResult.Instance.Color
-						local shade = math.clamp(1 - (rayResult.Distance / 450), 0.72, 1.05) * (0.9 + rayResult.Normal.Y * 0.12)
-						sampledColor = Color3.new(math.clamp(baseColor.R * shade, 0, 1), math.clamp(baseColor.G * shade, 0, 1), math.clamp(baseColor.B * shade, 0, 1))
+					-- 1. Check if an on-screen GUI element covers this pixel
+					local guiColor = nil
+					for _, box in ipairs(guiBoxes) do
+						if screenX >= box.pos.X and screenX <= (box.pos.X + box.size.X)
+							and screenY >= box.pos.Y and screenY <= (box.pos.Y + box.size.Y) then
+							guiColor = box.color
+						end
+					end
+
+					if guiColor then
+						sampledColor = guiColor
 					else
-						sampledColor = Color3.fromRGB(110, 175, 245):Lerp(Color3.fromRGB(205, 230, 255), 1 - (entry.row / rows))
+						-- 2. Raycast into world while ignoring invisible parts
+						local unitRay = camera:ViewportPointToRay(screenX, screenY)
+						local rayResult = raycastSkippingInvisible(unitRay.Origin, unitRay.Direction * 500)
+
+						if rayResult and rayResult.Instance then
+							-- 3. Render any player character as a blank mannequin silhouette
+							if isPlayerCharacterPart(rayResult.Instance) then
+								local rim = 0.82 + (rayResult.Normal.Y * 0.14)
+								sampledColor = Color3.fromRGB(math.floor(215 * rim), math.floor(218 * rim), math.floor(225 * rim))
+							else
+								local baseColor = rayResult.Instance:IsA("Terrain")
+									and (terrainColors[rayResult.Material] or Color3.fromRGB(90, 120, 80))
+									or rayResult.Instance.Color
+								local shade = math.clamp(1 - (rayResult.Distance / 450), 0.72, 1.05) * (0.9 + rayResult.Normal.Y * 0.12)
+								sampledColor = Color3.new(math.clamp(baseColor.R * shade, 0, 1), math.clamp(baseColor.G * shade, 0, 1), math.clamp(baseColor.B * shade, 0, 1))
+							end
+						else
+							sampledColor = Color3.fromRGB(110, 175, 245):Lerp(Color3.fromRGB(205, 230, 255), 1 - (entry.row / rows))
+						end
 					end
 
 				elseif currentMode == "BadApple" then
 					sampledColor = getBadApplePixel(entry.col, entry.row, t)
 
 				elseif currentMode == "RainbowWave" then
-					local wave = math.sin(entry.col * 0.2 - t * 4) * 3.5
-					sampledColor = Color3.fromHSV(((entry.col / cols) + (entry.row + wave) * 0.025 - t * 0.25) % 1, 0.85, 1)
+					local wave = math.sin(entry.col * 0.18 - t * 4) * 4.2
+					sampledColor = Color3.fromHSV(((entry.col / cols) + (entry.row + wave) * 0.02 - t * 0.25) % 1, 0.85, 1)
 
 				elseif currentMode == "OceanWave" then
-					local waveHeight = 12 + math.sin(entry.col * 0.18 - t * 3.5) * 5.5 + math.cos(entry.col * 0.1 + t * 2) * 2
-					if entry.row <= waveHeight - 1.6 then sampledColor = Color3.fromRGB(15, 85, 175)
+					local waveHeight = 15 + math.sin(entry.col * 0.15 - t * 3.5) * 6.8 + math.cos(entry.col * 0.08 + t * 2) * 2.5
+					if entry.row <= waveHeight - 2.0 then sampledColor = Color3.fromRGB(15, 85, 175)
 					elseif entry.row <= waveHeight then sampledColor = Color3.fromRGB(185, 240, 255)
 					else sampledColor = Color3.fromRGB(12, 22, 45) end
 
 				elseif currentMode == "Plasma" then
-					local v = math.sin(entry.col * 0.15 + t * 3) + math.sin(entry.row * 0.22 + t * 2.5) + math.sin((entry.col + entry.row) * 0.11 - t * 3)
+					local v = math.sin(entry.col * 0.12 + t * 3) + math.sin(entry.row * 0.18 + t * 2.5) + math.sin((entry.col + entry.row) * 0.09 - t * 3)
 					sampledColor = Color3.fromHSV(((v + 3) / 6) % 1, 0.9, 0.95)
 
 				elseif currentMode == "Matrix" then
-					local colSeed = (entry.col * 7.13) % 24
-					local dropPos = rows - ((t * (11 + (entry.col % 6)) + colSeed) % (rows + 8))
+					local colSeed = (entry.col * 7.13) % 30
+					local dropPos = rows - ((t * (13 + (entry.col % 7)) + colSeed) % (rows + 10))
 					local dist = entry.row - dropPos
-					if dist >= 0 and dist < 1.6 then sampledColor = Color3.fromRGB(190, 255, 190)
-					elseif dist >= 1.6 and dist < 10 then
-						local fade = 1 - (dist / 10)
+					if dist >= 0 and dist < 2.0 then sampledColor = Color3.fromRGB(190, 255, 190)
+					elseif dist >= 2.0 and dist < 12 then
+						local fade = 1 - (dist / 12)
 						sampledColor = Color3.fromRGB(0, math.floor(220 * fade), math.floor(55 * fade))
 					else sampledColor = Color3.fromRGB(5, 15, 8) end
 				end
@@ -484,7 +623,7 @@ end
 checkButton.MouseButton1Click:Connect(function()
 	local tool, endpoint = findBuildingToolAndEndpoint()
 	if tool and endpoint then
-		checkButton.Text = "Building Screen..."
+		checkButton.Text = "Building 1500px..."
 		checkButton.BackgroundColor3 = Color3.fromRGB(45, 160, 75)
 		task.spawn(function() createF3XScreen(tool, endpoint) end)
 	elseif tool and not endpoint then
