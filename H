@@ -96,7 +96,7 @@ panelCorner.Parent = controlPanel
 local panelTitle = Instance.new("TextLabel")
 panelTitle.Size = UDim2.new(1, 0, 0, 26)
 panelTitle.BackgroundTransparency = 1
-panelTitle.Text = "High-FPS Server Screen (Drag)"
+panelTitle.Text = "Smooth 46x26 Server Screen (Drag)"
 panelTitle.TextColor3 = Color3.fromRGB(220, 225, 240)
 panelTitle.Font = Enum.Font.SourceSansBold
 panelTitle.TextSize = 16
@@ -249,18 +249,22 @@ local function createServerScreen(tool, endpoint)
 	end
 
 	if #createdParts > 0 then
-		pcall(function() endpoint:InvokeServer("Remove", createdParts) end)
+		for i = 1, #createdParts, 300 do
+			local chunk = {}
+			for j = i, math.min(i + 299, #createdParts) do table.insert(chunk, createdParts[j]) end
+			pcall(function() endpoint:InvokeServer("Remove", chunk) end)
+		end
 		createdParts = {}
 	end
 	gridMap = {}
 
 	local rootPart = character:WaitForChild("HumanoidRootPart")
 
-	-- Fast, sharp 36 x 20 = 720 square pixels (0.35 x 0.35 x 0.35 studs) for high server FPS
-	local cols = 36
-	local rows = 20
-	local pixelSize = 0.35
-	local screenOrigin = rootPart.CFrame * CFrame.new(0, 1.5, -16)
+	-- Expanded Resolution: +10 cols right (46) and +6 rows up (26) = 1,196 square pixels
+	local cols = 46
+	local rows = 26
+	local pixelSize = 0.3
+	local screenOrigin = rootPart.CFrame * CFrame.new(0, 1.5, -17)
 
 	local coords = {}
 	for r = 1, rows do
@@ -276,8 +280,7 @@ local function createServerScreen(tool, endpoint)
 		end
 	end
 
-	-- Spawn in fast 72-block waves with retry (10 quick waves total)
-	local waveSize = 72
+	local waveSize = 65
 	for startIdx = 1, #coords, waveSize do
 		local endIdx = math.min(startIdx + waveSize - 1, #coords)
 		local doneInWave = 0
@@ -291,7 +294,7 @@ local function createServerScreen(tool, endpoint)
 					return endpoint:InvokeServer("CreatePart", "Normal", spawnPos, workspace)
 				end)
 				if not ok or not part then
-					task.wait(0.1)
+					task.wait(0.12)
 					ok, part = pcall(function()
 						return endpoint:InvokeServer("CreatePart", "Normal", spawnPos, workspace)
 					end)
@@ -303,7 +306,9 @@ local function createServerScreen(tool, endpoint)
 						row = info.row,
 						col = info.col,
 						cframe = info.cframe,
-						lastKey = ""
+						lastR = -1,
+						lastG = -1,
+						lastB = -1
 					})
 				end
 				doneInWave += 1
@@ -311,15 +316,15 @@ local function createServerScreen(tool, endpoint)
 		end
 
 		local t0 = os.clock()
-		while doneInWave < targetInWave and (os.clock() - t0 < 2.5) do
+		while doneInWave < targetInWave and (os.clock() - t0 < 2.8) do
 			task.wait()
 		end
+		task.wait(0.03)
 	end
 
-	-- Snap all 720 cubes into exact 0.35 x 0.35 x 0.35 grid in 2 parallel batches
-	for i = 1, #gridMap, 360 do
+	for i = 1, #gridMap, 300 do
 		local resizeBatch, anchorBatch, collisionBatch, materialBatch = {}, {}, {}, {}
-		for j = i, math.min(i + 359, #gridMap) do
+		for j = i, math.min(i + 299, #gridMap) do
 			local entry = gridMap[j]
 			table.insert(anchorBatch, { Part = entry.part, Anchored = true })
 			table.insert(collisionBatch, { Part = entry.part, CanCollide = false })
@@ -438,8 +443,8 @@ local function createServerScreen(tool, endpoint)
 			return (fig or ring) and WHITE or BLACK
 		elseif scene == 11 then
 			local fig = inFigure(nx, ny, -0.25, -0.05, 0.85, -0.1, 0.4, "witch")
-			local leafX = ((col * 13 + math.floor(p * 45)) % 36) / 18 - 1
-			local leafY = 1 - (((row * 19 + math.floor(p * 60)) % 20) / 10)
+			local leafX = ((col * 13 + math.floor(p * 45)) % 46) / 23 - 1
+			local leafY = 1 - (((row * 19 + math.floor(p * 60)) % 26) / 13)
 			local leaf = math.abs(nx - leafX) < 0.08 and math.abs(ny - leafY) < 0.06
 			return (fig or leaf) and BLACK or WHITE
 		elseif scene == 12 then
@@ -549,17 +554,18 @@ local function createServerScreen(tool, endpoint)
 		return nil
 	end
 
-	-- High-FPS non-blocking network pipeline (~18 FPS target with parallel packet bursts)
+	-- Delta-Priority Streaming: sends top 180 most-changed pixels per 0.08s so F3X never clogs
 	local lastUpdate = 0
-	local activePackets = 0
+	local isSending = false
+	local MAX_PIXELS_PER_TICK = 180
 
 	renderConnection = RunService.Heartbeat:Connect(function()
-		if isPaused or activePackets > 2 or (os.clock() - lastUpdate < 0.055) then return end
+		if isPaused or isSending or (os.clock() - lastUpdate < 0.08) then return end
 		lastUpdate = os.clock()
 
 		local t = os.clock()
 		local viewportSize = camera.ViewportSize
-		local colorBatch = {}
+		local candidates = {}
 		local guiBoxes = (currentMode == "Capture") and getVisibleGuiBoxes() or {}
 
 		for _, entry in ipairs(gridMap) do
@@ -586,14 +592,11 @@ local function createServerScreen(tool, endpoint)
 
 						if rayResult and rayResult.Instance then
 							if isPlayerCharacterPart(rayResult.Instance) then
-								local rim = 0.85 + (rayResult.Normal.Y * 0.12)
-								sampledColor = Color3.fromRGB(math.floor(215 * rim), math.floor(218 * rim), math.floor(225 * rim))
+								sampledColor = Color3.fromRGB(215, 218, 225)
 							else
-								local baseColor = rayResult.Instance:IsA("Terrain")
+								sampledColor = rayResult.Instance:IsA("Terrain")
 									and (terrainColors[rayResult.Material] or Color3.fromRGB(90, 120, 80))
 									or rayResult.Instance.Color
-								local shade = math.clamp(1 - (rayResult.Distance / 450), 0.75, 1.02)
-								sampledColor = Color3.new(baseColor.R * shade, baseColor.G * shade, baseColor.B * shade)
 							end
 						else
 							sampledColor = Color3.fromRGB(115, 180, 245)
@@ -604,57 +607,73 @@ local function createServerScreen(tool, endpoint)
 					sampledColor = getBadApplePixel(entry.col, entry.row, t)
 
 				elseif currentMode == "RainbowWave" then
-					local wave = math.sin(entry.col * 0.22 - t * 4) * 3.2
-					sampledColor = Color3.fromHSV(((entry.col / cols) + (entry.row + wave) * 0.028 - t * 0.25) % 1, 0.85, 1)
+					local wave = math.sin(entry.col * 0.18 - t * 4) * 3.8
+					sampledColor = Color3.fromHSV(((entry.col / cols) + (entry.row + wave) * 0.022 - t * 0.25) % 1, 0.85, 1)
 
 				elseif currentMode == "OceanWave" then
-					local waveHeight = 10 + math.sin(entry.col * 0.2 - t * 3.5) * 4.5 + math.cos(entry.col * 0.1 + t * 2) * 1.8
-					if entry.row <= waveHeight - 1.4 then sampledColor = Color3.fromRGB(15, 85, 175)
+					local waveHeight = 13 + math.sin(entry.col * 0.16 - t * 3.5) * 5.8 + math.cos(entry.col * 0.08 + t * 2) * 2.2
+					if entry.row <= waveHeight - 1.6 then sampledColor = Color3.fromRGB(15, 85, 175)
 					elseif entry.row <= waveHeight then sampledColor = Color3.fromRGB(185, 240, 255)
 					else sampledColor = Color3.fromRGB(12, 22, 45) end
 
 				elseif currentMode == "Plasma" then
-					local v = math.sin(entry.col * 0.16 + t * 3) + math.sin(entry.row * 0.24 + t * 2.5) + math.sin((entry.col + entry.row) * 0.12 - t * 3)
+					local v = math.sin(entry.col * 0.13 + t * 3) + math.sin(entry.row * 0.2 + t * 2.5) + math.sin((entry.col + entry.row) * 0.1 - t * 3)
 					sampledColor = Color3.fromHSV(((v + 3) / 6) % 1, 0.9, 0.95)
 
 				elseif currentMode == "Matrix" then
-					local colSeed = (entry.col * 7.13) % 20
-					local dropPos = rows - ((t * (10 + (entry.col % 5)) + colSeed) % (rows + 7))
+					local colSeed = (entry.col * 7.13) % 26
+					local dropPos = rows - ((t * (12 + (entry.col % 6)) + colSeed) % (rows + 9))
 					local dist = entry.row - dropPos
-					if dist >= 0 and dist < 1.5 then sampledColor = Color3.fromRGB(190, 255, 190)
-					elseif dist >= 1.5 and dist < 9 then
-						local fade = 1 - (dist / 9)
+					if dist >= 0 and dist < 1.8 then sampledColor = Color3.fromRGB(190, 255, 190)
+					elseif dist >= 1.8 and dist < 11 then
+						local fade = 1 - (dist / 11)
 						sampledColor = Color3.fromRGB(0, math.floor(220 * fade), math.floor(55 * fade))
 					else sampledColor = Color3.fromRGB(5, 15, 8) end
 				end
 
-				-- 16-step color quantization for ultra-fast network updates
+				-- 16-step quantization
 				local qr = math.floor(sampledColor.R * 15 + 0.5) * 17
 				local qg = math.floor(sampledColor.G * 15 + 0.5) * 17
 				local qb = math.floor(sampledColor.B * 15 + 0.5) * 17
-				local key = qr .. "_" .. qg .. "_" .. qb
 
-				if key ~= entry.lastKey then
-					entry.lastKey = key
-					table.insert(colorBatch, {
-						Part = entry.part,
-						Color = Color3.fromRGB(qr, qg, qb),
-						UnionColoring = true
+				local diff = math.abs(qr - entry.lastR) + math.abs(qg - entry.lastG) + math.abs(qb - entry.lastB)
+				if diff > 0 then
+					table.insert(candidates, {
+						entry = entry,
+						r = qr,
+						g = qg,
+						b = qb,
+						diff = diff
 					})
 				end
 			end
 		end
 
-		if #colorBatch > 0 then
-			for i = 1, #colorBatch, 360 do
-				local subBatch = {}
-				for j = i, math.min(i + 359, #colorBatch) do table.insert(subBatch, colorBatch[j]) end
-				activePackets += 1
-				task.spawn(function()
-					pcall(function() endpoint:InvokeServer("SyncColor", subBatch) end)
-					activePackets = math.max(0, activePackets - 1)
-				end)
+		if #candidates > 0 then
+			-- Prioritize pixels with the largest visual change first
+			if #candidates > MAX_PIXELS_PER_TICK then
+				table.sort(candidates, function(a, b) return a.diff > b.diff end)
 			end
+
+			local sendCount = math.min(#candidates, MAX_PIXELS_PER_TICK)
+			local colorBatch = {}
+			for i = 1, sendCount do
+				local item = candidates[i]
+				item.entry.lastR = item.r
+				item.entry.lastG = item.g
+				item.entry.lastB = item.b
+				table.insert(colorBatch, {
+					Part = item.entry.part,
+					Color = Color3.fromRGB(item.r, item.g, item.b),
+					UnionColoring = true
+				})
+			end
+
+			isSending = true
+			task.spawn(function()
+				pcall(function() endpoint:InvokeServer("SyncColor", colorBatch) end)
+				isSending = false
+			end)
 		end
 	end)
 end
@@ -662,7 +681,7 @@ end
 checkButton.MouseButton1Click:Connect(function()
 	local tool, endpoint = findBuildingTool()
 	if tool then
-		checkButton.Text = "Equipping & Building..."
+		checkButton.Text = "Building 46x26..."
 		checkButton.BackgroundColor3 = Color3.fromRGB(45, 160, 75)
 		task.spawn(function() createServerScreen(tool, endpoint) end)
 	else
