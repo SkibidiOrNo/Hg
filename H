@@ -72,7 +72,6 @@ hideGuiBtn.Parent = mainBar
 Instance.new("UICorner", hideGuiBtn).CornerRadius = UDim.new(0, 8)
 makeDraggable(checkButton, mainBar)
 
--- Screen Size & Stud Selector Modal
 local setupModal = Instance.new("Frame")
 setupModal.Size = UDim2.new(0, 320, 0, 200)
 setupModal.Position = UDim2.new(0.5, -160, 0.5, -110)
@@ -82,7 +81,6 @@ setupModal.Visible = false
 setupModal.ZIndex = 10
 setupModal.Parent = screenGui
 Instance.new("UICorner", setupModal).CornerRadius = UDim.new(0, 10)
-
 local setupTitle = Instance.new("TextLabel")
 setupTitle.Size = UDim2.new(1, -34, 0, 28)
 setupTitle.Position = UDim2.new(0, 10, 0, 2)
@@ -138,7 +136,6 @@ local boxRows = makeBox("24", UDim2.new(0, 113, 0, 104))
 local boxStud = makeBox("0.35", UDim2.new(0, 216, 0, 104))
 local btnCustomBuild = makeSetupBtn("Build Custom Screen", UDim2.new(0, 10, 0, 146), UDim2.new(1, -20, 0, 38), Color3.fromRGB(125, 75, 185))
 
--- Main Control Panel
 local controlPanel = Instance.new("Frame")
 controlPanel.Name = "ScreenControlPanel"
 controlPanel.Size = UDim2.new(0, 340, 0, 204)
@@ -161,13 +158,8 @@ makeDraggable(panelTitle, controlPanel)
 
 local function createPanelButton(text, size, pos, bgColor)
 	local btn = Instance.new("TextButton")
-	btn.Size = size
-	btn.Position = pos
-	btn.BackgroundColor3 = bgColor
-	btn.TextColor3 = Color3.fromRGB(255, 255, 255)
-	btn.Font = Enum.Font.SourceSansBold
-	btn.TextSize = 14
-	btn.Text = text
+	btn.Size, btn.Position, btn.BackgroundColor3 = size, pos, bgColor
+	btn.TextColor3, btn.Font, btn.TextSize, btn.Text = Color3.fromRGB(255, 255, 255), Enum.Font.SourceSansBold, 14, text
 	btn.Parent = controlPanel
 	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
 	return btn
@@ -179,25 +171,17 @@ local btnOceanWave = createPanelButton("Ocean Waves", UDim2.new(0, 102, 0, 34), 
 local btnPlasma = createPanelButton("Plasma", UDim2.new(0, 102, 0, 34), UDim2.new(0, 10, 0, 70), Color3.fromRGB(45, 45, 60))
 local btnMatrix = createPanelButton("Matrix Rain", UDim2.new(0, 102, 0, 34), UDim2.new(0, 119, 0, 70), Color3.fromRGB(45, 45, 60))
 local btnTogglePlay = createPanelButton("Stop / Pause", UDim2.new(0, 102, 0, 34), UDim2.new(0, 228, 0, 70), Color3.fromRGB(185, 55, 55))
-
 local btnNotepad = createPanelButton("Notepad + Font", UDim2.new(0, 156, 0, 34), UDim2.new(0, 10, 0, 110), Color3.fromRGB(70, 90, 130))
 local btnMinecraft = createPanelButton("3D Mini-Minecraft", UDim2.new(0, 156, 0, 34), UDim2.new(0, 174, 0, 110), Color3.fromRGB(55, 135, 65))
 
 local urlBox = Instance.new("TextBox")
-urlBox.Size = UDim2.new(0, 211, 0, 34)
-urlBox.Position = UDim2.new(0, 10, 0, 152)
-urlBox.BackgroundColor3 = Color3.fromRGB(18, 18, 24)
-urlBox.TextColor3 = Color3.fromRGB(235, 240, 255)
-urlBox.PlaceholderText = "https://example.com"
-urlBox.Text = "https://example.com"
-urlBox.Font = Enum.Font.SourceSans
-urlBox.TextSize = 14
-urlBox.ClearTextOnFocus = false
-urlBox.Parent = controlPanel
+urlBox.Size, urlBox.Position = UDim2.new(0, 211, 0, 34), UDim2.new(0, 10, 0, 152)
+urlBox.BackgroundColor3, urlBox.TextColor3 = Color3.fromRGB(18, 18, 24), Color3.fromRGB(235, 240, 255)
+urlBox.PlaceholderText, urlBox.Text, urlBox.Font, urlBox.TextSize = "https://example.com", "https://example.com", Enum.Font.SourceSans, 14
+urlBox.ClearTextOnFocus, urlBox.Parent = false, controlPanel
 Instance.new("UICorner", urlBox).CornerRadius = UDim.new(0, 6)
 
 local btnWebsite = createPanelButton("Website View", UDim2.new(0, 102, 0, 34), UDim2.new(0, 228, 0, 152), Color3.fromRGB(45, 45, 60))
-
 local presetButtons = {
 	["Capture"] = btnCapture, ["RainbowWave"] = btnRainbowWave, ["OceanWave"] = btnOceanWave,
 	["Plasma"] = btnPlasma, ["Matrix"] = btnMatrix, ["Website"] = btnWebsite,
@@ -211,7 +195,6 @@ local webTitleText = "EXAMPLE DOMAIN - NO DATA LOADED"
 local notepadText = "HELLO ROBLOX!"
 local notepadFontScale = 1
 
--- Notepad Frame with Font Size Control
 local notepadFrame = Instance.new("Frame")
 notepadFrame.Size = UDim2.new(0, 320, 0, 225)
 notepadFrame.Position = UDim2.new(0.05, 0, 0.2, 0)
@@ -221,26 +204,14 @@ notepadFrame.Parent = screenGui
 Instance.new("UICorner", notepadFrame).CornerRadius = UDim.new(0, 8)
 
 local noteTitle = Instance.new("TextLabel")
-noteTitle.Size = UDim2.new(1, -135, 0, 26)
-noteTitle.Position = UDim2.new(0, 8, 0, 0)
-noteTitle.BackgroundTransparency = 1
-noteTitle.Text = "Notepad (Drag / Scale ↘)"
-noteTitle.TextColor3 = Color3.fromRGB(220, 225, 240)
-noteTitle.Font = Enum.Font.SourceSansBold
-noteTitle.TextSize = 13
-noteTitle.TextXAlignment = Enum.TextXAlignment.Left
-noteTitle.Parent = notepadFrame
+noteTitle.Size, noteTitle.Position, noteTitle.BackgroundTransparency = UDim2.new(1, -135, 0, 26), UDim2.new(0, 8, 0, 0), 1
+noteTitle.Text, noteTitle.TextColor3, noteTitle.Font, noteTitle.TextSize = "Notepad (Drag / Scale ↘)", Color3.fromRGB(220, 225, 240), Enum.Font.SourceSansBold, 13
+noteTitle.TextXAlignment, noteTitle.Parent = Enum.TextXAlignment.Left, notepadFrame
 makeDraggable(noteTitle, notepadFrame)
 
 local btnFontSize = Instance.new("TextButton")
-btnFontSize.Size = UDim2.new(0, 76, 0, 22)
-btnFontSize.Position = UDim2.new(1, -128, 0, 2)
-btnFontSize.BackgroundColor3 = Color3.fromRGB(65, 115, 195)
-btnFontSize.Text = "Font: 1x"
-btnFontSize.TextColor3 = Color3.new(1, 1, 1)
-btnFontSize.Font = Enum.Font.SourceSansBold
-btnFontSize.TextSize = 12
-btnFontSize.Parent = notepadFrame
+btnFontSize.Size, btnFontSize.Position, btnFontSize.BackgroundColor3 = UDim2.new(0, 76, 0, 22), UDim2.new(1, -128, 0, 2), Color3.fromRGB(65, 115, 195)
+btnFontSize.Text, btnFontSize.TextColor3, btnFontSize.Font, btnFontSize.TextSize, btnFontSize.Parent = "Font: 1x", Color3.new(1, 1, 1), Enum.Font.SourceSansBold, 12, notepadFrame
 Instance.new("UICorner", btnFontSize).CornerRadius = UDim.new(0, 5)
 btnFontSize.MouseButton1Click:Connect(function()
 	notepadFontScale = (notepadFontScale % 3) + 1
@@ -248,33 +219,19 @@ btnFontSize.MouseButton1Click:Connect(function()
 end)
 
 local closeNoteBtn = Instance.new("TextButton")
-closeNoteBtn.Size = UDim2.new(0, 44, 0, 22)
-closeNoteBtn.Position = UDim2.new(1, -48, 0, 2)
-closeNoteBtn.BackgroundColor3 = Color3.fromRGB(175, 50, 50)
-closeNoteBtn.Text = "X"
-closeNoteBtn.TextColor3 = Color3.new(1, 1, 1)
-closeNoteBtn.Font = Enum.Font.SourceSansBold
-closeNoteBtn.Parent = notepadFrame
+closeNoteBtn.Size, closeNoteBtn.Position, closeNoteBtn.BackgroundColor3 = UDim2.new(0, 44, 0, 22), UDim2.new(1, -48, 0, 2), Color3.fromRGB(175, 50, 50)
+closeNoteBtn.Text, closeNoteBtn.TextColor3, closeNoteBtn.Font, closeNoteBtn.Parent = "X", Color3.new(1, 1, 1), Enum.Font.SourceSansBold, notepadFrame
 Instance.new("UICorner", closeNoteBtn).CornerRadius = UDim.new(0, 5)
 closeNoteBtn.MouseButton1Click:Connect(function() notepadFrame.Visible = false end)
 
 local noteDisplay = Instance.new("TextBox")
-noteDisplay.Size = UDim2.new(1, -16, 0, 42)
-noteDisplay.Position = UDim2.new(0, 8, 0, 28)
-noteDisplay.BackgroundColor3 = Color3.fromRGB(245, 247, 252)
-noteDisplay.TextColor3 = Color3.fromRGB(20, 25, 35)
-noteDisplay.Font = Enum.Font.Code
-noteDisplay.TextSize = 16
-noteDisplay.Text = notepadText
-noteDisplay.ClearTextOnFocus = false
-noteDisplay.Parent = notepadFrame
+noteDisplay.Size, noteDisplay.Position, noteDisplay.BackgroundColor3 = UDim2.new(1, -16, 0, 42), UDim2.new(0, 8, 0, 28), Color3.fromRGB(245, 247, 252)
+noteDisplay.TextColor3, noteDisplay.Font, noteDisplay.TextSize, noteDisplay.Text = Color3.fromRGB(20, 25, 35), Enum.Font.Code, 16, notepadText
+noteDisplay.ClearTextOnFocus, noteDisplay.Parent = false, notepadFrame
 noteDisplay:GetPropertyChangedSignal("Text"):Connect(function() notepadText = string.upper(noteDisplay.Text) end)
 
 local kbFrame = Instance.new("Frame")
-kbFrame.Size = UDim2.new(1, -16, 1, -96)
-kbFrame.Position = UDim2.new(0, 8, 0, 74)
-kbFrame.BackgroundTransparency = 1
-kbFrame.Parent = notepadFrame
+kbFrame.Size, kbFrame.Position, kbFrame.BackgroundTransparency, kbFrame.Parent = UDim2.new(1, -16, 1, -96), UDim2.new(0, 8, 0, 74), 1, notepadFrame
 
 local rowsKeys = {
 	{"Q","W","E","R","T","Y","U","I","O","P"},
@@ -287,12 +244,8 @@ for rIdx, keyRow in ipairs(rowsKeys) do
 		local w = 1 / #keyRow
 		kBtn.Size = UDim2.new(w, -2, 0.32, -2)
 		kBtn.Position = UDim2.new((kIdx - 1) * w, 1, (rIdx - 1) * 0.33, 1)
-		kBtn.BackgroundColor3 = Color3.fromRGB(48, 52, 66)
-		kBtn.TextColor3 = Color3.new(1, 1, 1)
-		kBtn.Font = Enum.Font.SourceSansBold
-		kBtn.TextScaled = true
-		kBtn.Text = keyChar
-		kBtn.Parent = kbFrame
+		kBtn.BackgroundColor3, kBtn.TextColor3, kBtn.Font = Color3.fromRGB(48, 52, 66), Color3.new(1, 1, 1), Enum.Font.SourceSansBold
+		kBtn.TextScaled, kBtn.Text, kBtn.Parent = true, keyChar, kbFrame
 		kBtn.MouseButton1Click:Connect(function()
 			if keyChar == "DEL" then notepadText = string.sub(notepadText, 1, math.max(0, #notepadText - 1))
 			elseif keyChar == "SPACE" then notepadText = notepadText .. " "
@@ -303,12 +256,8 @@ for rIdx, keyRow in ipairs(rowsKeys) do
 end
 
 local scaleHandle = Instance.new("TextButton")
-scaleHandle.Size = UDim2.new(0, 22, 0, 22)
-scaleHandle.Position = UDim2.new(1, -22, 1, -22)
-scaleHandle.BackgroundColor3 = Color3.fromRGB(75, 130, 210)
-scaleHandle.Text = "↘"
-scaleHandle.TextColor3 = Color3.new(1, 1, 1)
-scaleHandle.Parent = notepadFrame
+scaleHandle.Size, scaleHandle.Position, scaleHandle.BackgroundColor3 = UDim2.new(0, 22, 0, 22), UDim2.new(1, -22, 1, -22), Color3.fromRGB(75, 130, 210)
+scaleHandle.Text, scaleHandle.TextColor3, scaleHandle.Parent = "↘", Color3.new(1, 1, 1), notepadFrame
 
 local scaling, scaleStart, startSize = false, nil, nil
 scaleHandle.InputBegan:Connect(function(input)
@@ -326,13 +275,8 @@ UserInputService.InputEnded:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then scaling = false end
 end)
 
--- Minecraft Controls & Hotbar
 local mcActionFrame = Instance.new("Frame")
-mcActionFrame.Size = UDim2.new(0, 216, 0, 210)
-mcActionFrame.Position = UDim2.new(1, -305, 1, -295)
-mcActionFrame.BackgroundTransparency = 1
-mcActionFrame.Visible = false
-mcActionFrame.Parent = screenGui
+mcActionFrame.Size, mcActionFrame.Position, mcActionFrame.BackgroundTransparency, mcActionFrame.Visible, mcActionFrame.Parent = UDim2.new(0, 216, 0, 210), UDim2.new(1, -305, 1, -295), 1, false, screenGui
 
 local function makeMcBtn(text, pos, size, color)
 	local b = Instance.new("TextButton")
@@ -352,11 +296,7 @@ local btnTurnLeft = makeMcBtn("Turn ◀", UDim2.new(0, 2, 0, 35), UDim2.new(0, 6
 local btnTurnRight = makeMcBtn("Turn ▶", UDim2.new(0, 2, 0, 105), UDim2.new(0, 66, 0, 64), Color3.fromRGB(70, 80, 105))
 
 local mcHotbar = Instance.new("Frame")
-mcHotbar.Size = UDim2.new(0, 280, 0, 44)
-mcHotbar.Position = UDim2.new(0.5, -140, 1, -182)
-mcHotbar.BackgroundColor3 = Color3.fromRGB(20, 20, 25)
-mcHotbar.Visible = false
-mcHotbar.Parent = screenGui
+mcHotbar.Size, mcHotbar.Position, mcHotbar.BackgroundColor3, mcHotbar.Visible, mcHotbar.Parent = UDim2.new(0, 280, 0, 44), UDim2.new(0.5, -140, 1, -182), Color3.fromRGB(20, 20, 25), false, screenGui
 Instance.new("UICorner", mcHotbar).CornerRadius = UDim.new(0, 8)
 
 local mcSlots = {
@@ -370,16 +310,9 @@ local selectedSlot = 1
 local slotButtons = {}
 for i, slot in ipairs(mcSlots) do
 	local sb = Instance.new("TextButton")
-	sb.Size = UDim2.new(0, 50, 0, 38)
-	sb.Position = UDim2.new(0, 5 + (i - 1) * 55, 0, 3)
-	sb.BackgroundColor3 = slot.col
-	sb.TextColor3 = Color3.new(1, 1, 1)
-	sb.Font = Enum.Font.SourceSansBold
-	sb.TextSize = 12
-	sb.Text = slot.name
-	sb.BorderColor3 = Color3.new(1, 1, 1)
-	sb.BorderSizePixel = (i == 1) and 3 or 0
-	sb.Parent = mcHotbar
+	sb.Size, sb.Position, sb.BackgroundColor3 = UDim2.new(0, 50, 0, 38), UDim2.new(0, 5 + (i - 1) * 55, 0, 3), slot.col
+	sb.TextColor3, sb.Font, sb.TextSize, sb.Text = Color3.new(1, 1, 1), Enum.Font.SourceSansBold, 12, slot.name
+	sb.BorderColor3, sb.BorderSizePixel, sb.Parent = Color3.new(1, 1, 1), (i == 1) and 3 or 0, mcHotbar
 	slotButtons[i] = sb
 	sb.MouseButton1Click:Connect(function()
 		selectedSlot = i
@@ -892,14 +825,6 @@ local function createF3XScreen(tool, endpoint, customCols, customRows, customPix
 					for j = i, math.min(i + 249, #colorBatch) do table.insert(subBatch, colorBatch[j]) end
 					task.spawn(function() pcall(function() endpoint:InvokeServer("SyncColor", subBatch) end) end)
 				end
-				isUpdating
-		if #colorBatch > 0 then
-			task.spawn(function()
-				for i = 1, #colorBatch, 250 do
-					local subBatch = {}
-					for j = i, math.min(i + 249, #colorBatch) do table.insert(subBatch, colorBatch[j]) end
-					task.spawn(function() pcall(function() endpoint:InvokeServer("SyncColor", subBatch) end) end)
-				end
 				isUpdating = false
 			end)
 		else
@@ -907,6 +832,7 @@ local function createF3XScreen(tool, endpoint, customCols, customRows, customPix
 		end
 	end)
 end
+
 local function launchWithSize(c, r, s)
 	local tool, endpoint = findBuildingToolAndEndpoint()
 	if tool and endpoint then
@@ -945,8 +871,8 @@ checkButton.MouseButton1Click:Connect(function()
 		isActivated, controlPanel.Visible, setupModal.Visible = false, false, false
 		checkButton.Text = "No F3X/Fork3X Found"
 		checkButton.BackgroundColor3 = Color3.fromRGB(170, 50, 50)
-		task.wait(2.5)
-		checkButton.Text = "Check Inventory"
-		checkButton.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
-	end
+task.wait(2.5)
+checkButton.Text = "Check Inventory"
+checkButton.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+end
 end)
