@@ -168,8 +168,8 @@ local boxRows = makeInputBox("Rows", "20", UDim2.new(0, 117, 0, 164), UDim2.new(
 local boxStud = makeInputBox("Studs", "0.3", UDim2.new(0, 224, 0, 164), UDim2.new(0, 96, 0, 32))
 local btnCustomBuild = makeSetupBtn("Build Custom Screen", UDim2.new(0, 10, 0, 204), UDim2.new(1, -20, 0, 38), Color3.fromRGB(125, 75, 185))
 local controlPanel = Instance.new("Frame")
-controlPanel.Size = UDim2.new(0, 340, 0, 238)
-controlPanel.Position = UDim2.new(0.5, -170, 1, -376)
+controlPanel.Size = UDim2.new(0, 340, 0, 276)
+controlPanel.Position = UDim2.new(0.5, -170, 1, -414)
 controlPanel.BackgroundColor3 = Color3.fromRGB(25, 25, 32)
 controlPanel.BorderSizePixel = 0
 controlPanel.Visible = false
@@ -211,7 +211,10 @@ local btnStarfield = createPanelButton("Starfield", UDim2.new(0, 102, 0, 32), UD
 local btnFlamingo = createPanelButton("Flamingo YT", UDim2.new(0, 102, 0, 32), UDim2.new(0, 228, 0, 102), Color3.fromRGB(45, 45, 60))
 local btnNotepad = createPanelButton("Notepad + KB", UDim2.new(0, 156, 0, 32), UDim2.new(0, 10, 0, 142), Color3.fromRGB(70, 90, 130))
 local btnMinecraft = createPanelButton("3D Mini-Minecraft", UDim2.new(0, 156, 0, 32), UDim2.new(0, 174, 0, 142), Color3.fromRGB(55, 135, 65))
-local btnTogglePlay = createPanelButton("Stop / Pause", UDim2.new(0, 320, 0, 34), UDim2.new(0, 10, 0, 184), Color3.fromRGB(185, 55, 55))
+
+local btnHideBlocks = createPanelButton("Hide Blocks: OFF", UDim2.new(0, 156, 0, 32), UDim2.new(0, 10, 0, 180), Color3.fromRGB(80, 65, 130))
+local btnTogglePreview = createPanelButton("Server Preview: OFF", UDim2.new(0, 156, 0, 32), UDim2.new(0, 174, 0, 180), Color3.fromRGB(45, 110, 135))
+local btnTogglePlay = createPanelButton("Stop / Pause", UDim2.new(0, 320, 0, 34), UDim2.new(0, 10, 0, 220), Color3.fromRGB(185, 55, 55))
 
 local presetButtons = {
 	["Capture"] = btnCapture, ["RainbowWave"] = btnRainbowWave, ["OceanWave"] = btnOceanWave,
@@ -220,6 +223,33 @@ local presetButtons = {
 	["Notepad"] = btnNotepad, ["Minecraft"] = btnMinecraft,
 }
 
+-- Server-Lag Mirror Preview Window (Shows actual SyncAPI frame rate & lag)
+local previewFrame = Instance.new("Frame")
+previewFrame.Size = UDim2.new(0, 210, 0, 142)
+previewFrame.Position = UDim2.new(0.03, 0, 0.12, 0)
+previewFrame.BackgroundColor3 = Color3.fromRGB(18, 20, 26)
+previewFrame.Visible = false
+previewFrame.Parent = screenGui
+Instance.new("UICorner", previewFrame).CornerRadius = UDim.new(0, 8)
+
+local previewHeader = Instance.new("TextLabel")
+previewHeader.Size = UDim2.new(1, -10, 0, 22)
+previewHeader.Position = UDim2.new(0, 6, 0, 2)
+previewHeader.BackgroundTransparency = 1
+previewHeader.Text = "Server View | Delay: 0ms"
+previewHeader.TextColor3 = Color3.fromRGB(140, 225, 170)
+previewHeader.Font = Enum.Font.SourceSansBold
+previewHeader.TextSize = 12
+previewHeader.TextXAlignment = Enum.TextXAlignment.Left
+previewHeader.Parent = previewFrame
+makeDraggable(previewHeader, previewFrame)
+
+local previewCanvas = Instance.new("Frame")
+previewCanvas.Size = UDim2.new(0, 196, 0, 110)
+previewCanvas.Position = UDim2.new(0, 7, 0, 26)
+previewCanvas.BackgroundColor3 = Color3.fromRGB(10, 10, 14)
+previewCanvas.BorderSizePixel = 0
+previewCanvas.Parent = previewFrame
 local mcActionFrame = Instance.new("Frame")
 mcActionFrame.Size = UDim2.new(0, 145, 0, 210)
 mcActionFrame.Position = UDim2.new(1, -235, 1, -295)
@@ -282,7 +312,9 @@ for i, slot in ipairs(mcSlots) do
 		for idx, b in ipairs(slotButtons) do b.BorderSizePixel = (idx == i) and 3 or 0 end
 	end)
 end
+
 local isActivated, isPaused, isUiHidden = false, false, false
+local hideBlocksLocal, showServerPreview = false, false
 local currentMode = "Capture"
 local renderConnection = nil
 local createdParts, gridMap = {}, {}
@@ -329,9 +361,7 @@ noteDisplay.TextSize = 16
 noteDisplay.Text = notepadText
 noteDisplay.ClearTextOnFocus = false
 noteDisplay.Parent = notepadFrame
-noteDisplay:GetPropertyChangedSignal("Text"):Connect(function()
-	notepadText = string.upper(noteDisplay.Text)
-end)
+noteDisplay:GetPropertyChangedSignal("Text"):Connect(function() notepadText = string.upper(noteDisplay.Text) end)
 
 local kbFrame = Instance.new("Frame")
 kbFrame.Size = UDim2.new(1, -16, 1, -96)
@@ -388,7 +418,6 @@ end)
 UserInputService.InputEnded:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then scaling = false end
 end)
-
 local PLAYER_EYE_HEIGHT = 2.7
 local mcWorld = {}
 local mcCam = { x = 2.0, y = 4.0 + PLAYER_EYE_HEIGHT, z = 2.0, yaw = 0.78, pitch = -0.32, vy = 0, grounded = false }
@@ -478,6 +507,38 @@ UserInputService.InputEnded:Connect(function(input)
 	if input.KeyCode == Enum.KeyCode.Up then lookingUp = false end
 	if input.KeyCode == Enum.KeyCode.Down then lookingDown = false end
 end)
+
+-- Hide blocks locally (LocalTransparencyModifier = 1) to eliminate host 3D rendering lag
+local function applyLocalVisibility()
+	local mod = hideBlocksLocal and 1 or 0
+	for _, entry in ipairs(gridMap) do
+		if entry.part and entry.part.Parent then
+			entry.part.LocalTransparencyModifier = mod
+		end
+	end
+end
+
+btnHideBlocks.MouseButton1Click:Connect(function()
+	hideBlocksLocal = not hideBlocksLocal
+	btnHideBlocks.Text = hideBlocksLocal and "Hide Blocks: ON" or "Hide Blocks: OFF"
+	btnHideBlocks.BackgroundColor3 = hideBlocksLocal and Color3.fromRGB(45, 160, 85) or Color3.fromRGB(80, 65, 130)
+	applyLocalVisibility()
+	-- Automatically open the Server Mirror Preview when blocks are hidden locally
+	if hideBlocksLocal and not showServerPreview then
+		showServerPreview = true
+		btnTogglePreview.Text = "Server Preview: ON"
+		btnTogglePreview.BackgroundColor3 = Color3.fromRGB(50, 120, 200)
+		previewFrame.Visible = not isUiHidden
+	end
+end)
+
+btnTogglePreview.MouseButton1Click:Connect(function()
+	showServerPreview = not showServerPreview
+	btnTogglePreview.Text = showServerPreview and "Server Preview: ON" or "Server Preview: OFF"
+	btnTogglePreview.BackgroundColor3 = showServerPreview and Color3.fromRGB(50, 120, 200) or Color3.fromRGB(45, 110, 135)
+	previewFrame.Visible = (showServerPreview and not isUiHidden)
+end)
+
 hideGuiBtn.MouseButton1Click:Connect(function()
 	isUiHidden = not isUiHidden
 	if isUiHidden then
@@ -487,11 +548,13 @@ hideGuiBtn.MouseButton1Click:Connect(function()
 		controlPanel.Visible = false
 		notepadFrame.Visible = false
 		setupModal.Visible = false
+		previewFrame.Visible = false
 	else
 		hideGuiBtn.Text = "Hide UI"
 		hideGuiBtn.BackgroundColor3 = Color3.fromRGB(55, 55, 70)
 		checkButton.Visible = true
 		if isActivated then controlPanel.Visible = true end
+		if showServerPreview then previewFrame.Visible = true end
 	end
 end)
 
@@ -524,9 +587,8 @@ btnTogglePlay.MouseButton1Click:Connect(function()
 	btnTogglePlay.Text = isPaused and "Reactivate" or "Stop / Pause"
 	btnTogglePlay.BackgroundColor3 = isPaused and Color3.fromRGB(45, 160, 75) or Color3.fromRGB(185, 55, 55)
 end)
-
 local targetKeywords = { "building tools", "f3x", "fork3x", "forkf3x", "fork", "btools" }
-local activeEndpoint, activeTool = nil, nil
+local activeEndpoint = nil
 local activeCols, activeRows = 32, 18
 
 local function getSyncEndpoint(tool)
@@ -568,7 +630,7 @@ player.CharacterAdded:Connect(function(newChar)
 	if tool then
 		local hum = newChar:FindFirstChildOfClass("Humanoid")
 		if tool.Parent == player.Backpack and hum then hum:EquipTool(tool); task.wait(0.2) end
-		activeTool, activeEndpoint = tool, ep or getSyncEndpoint(tool)
+		activeEndpoint = ep or getSyncEndpoint(tool)
 		if #gridMap > 0 and not isUiHidden then controlPanel.Visible = true end
 	end
 end)
@@ -589,13 +651,9 @@ local function benchmarkAndAutoSelect(tool, endpoint)
 	end
 	local ms = math.floor((os.clock() - tStart) * 1000)
 
-	if ms < 190 then
-		return 44, 25, 0.25, ms
-	elseif ms < 360 then
-		return 32, 18, 0.35, ms
-	else
-		return 24, 14, 0.45, ms
-	end
+	if ms < 190 then return 44, 25, 0.25, ms
+	elseif ms < 360 then return 32, 18, 0.35, ms
+	else return 24, 14, 0.45, ms end
 end
 
 local function buildCustomServerScreen(cols, rows, pixelSize)
@@ -614,6 +672,7 @@ local function buildCustomServerScreen(cols, rows, pixelSize)
 	activeCols, activeRows = cols, rows
 	panelTitle.Text = cols .. "x" .. rows .. " (" .. pixelSize .. " stud) Screen"
 
+	for _, child in ipairs(previewCanvas:GetChildren()) do child:Destroy() end
 	if #createdParts > 0 then
 		for i = 1, #createdParts, 300 do
 			local chunk = {}
@@ -633,11 +692,23 @@ local function buildCustomServerScreen(cols, rows, pixelSize)
 			local xOffset = (c - (cols / 2) - 0.5) * pixelSize
 			local yOffset = (r - 0.5) * pixelSize
 			local zJitter = ((r + c) % 2 == 0) and 0.002 or 0
+
+			-- Create matching mirror pixel in Server Preview UI
+			local prevPx = Instance.new("Frame")
+			prevPx.BorderSizePixel = 0
+			prevPx.Size = UDim2.new(1 / cols, 0, 1 / rows, 0)
+			prevPx.Position = UDim2.new((c - 1) / cols, 0, (rows - r) / rows, 0)
+			prevPx.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
+			prevPx.Parent = previewCanvas
+
 			table.insert(coords, {
 				row = r, col = c,
+				sxNorm = (c - 0.5) / cols,
+				syNorm = (rows - r + 0.5) / rows,
 				u = (((c - 0.5) / cols) * 2 - 1) * 1.15,
 				v = (((r - 0.5) / rows) * 2 - 1) * 0.75,
-				cframe = screenOrigin * CFrame.new(xOffset, yOffset, zJitter)
+				cframe = screenOrigin * CFrame.new(xOffset, yOffset, zJitter),
+				preview = prevPx
 			})
 		end
 	end
@@ -658,11 +729,13 @@ local function buildCustomServerScreen(cols, rows, pixelSize)
 					ok, part = pcall(function() return activeEndpoint:InvokeServer("CreatePart", "Normal", spawnPos, workspace) end)
 				end
 				if ok and part then
+					if hideBlocksLocal then part.LocalTransparencyModifier = 1 end
 					table.insert(createdParts, part)
 					table.insert(gridMap, {
 						part = part, row = info.row, col = info.col,
-						u = info.u, v = info.v,
-						cframe = info.cframe, lastR = -1, lastG = -1, lastB = -1
+						sxNorm = info.sxNorm, syNorm = info.syNorm,
+						u = info.u, v = info.v, preview = info.preview,
+						lastR = -1, lastG = -1, lastB = -1
 					})
 				end
 				doneInWave += 1
@@ -688,10 +761,12 @@ local function buildCustomServerScreen(cols, rows, pixelSize)
 		pcall(function() activeEndpoint:InvokeServer("SyncResize", resizeBatch) end)
 	end
 
+	applyLocalVisibility()
 	isActivated, isPaused = true, false
 	btnTogglePlay.Text = "Stop / Pause"
 	btnTogglePlay.BackgroundColor3 = Color3.fromRGB(185, 55, 55)
 	if not isUiHidden then controlPanel.Visible = true end
+
 	local BLACK, WHITE = Color3.fromRGB(12, 12, 14), Color3.fromRGB(248, 248, 250)
 	local font5x7 = {
 		["A"]={"01110","10001","10001","11111","10001","10001","10001"}, ["B"]={"11110","10001","10001","11110","10001","10001","11110"},
@@ -718,7 +793,7 @@ local function buildCustomServerScreen(cols, rows, pixelSize)
 	local rayParams = RaycastParams.new()
 	rayParams.FilterType = Enum.RaycastFilterType.Exclude
 	local lastUpdate, inFlight = 0, 0
-	local MAX_UPDATES_PER_TICK = 140
+	local MAX_UPDATES_PER_TICK = 120
 
 	renderConnection = RunService.Heartbeat:Connect(function(dt)
 		if currentMode == "Minecraft" and not isPaused then
@@ -731,78 +806,6 @@ local function buildCustomServerScreen(cols, rows, pixelSize)
 			if moveDir.Magnitude > 0.1 then
 				local camLook = camera.CFrame.LookVector
 				local camRight = camera.CFrame.RightVector
-				local flatFwd = Vector3.new(camLook.X, 0, camLook.Z).Unit
-				local flatRight = Vector3.new(camRight.X, 0, camRight.Z).Unit
-
-				mcCam.yaw += moveDir:Dot(flatRight) * dt * 1.35
-				local walkSpeed = moveDir:Dot(flatFwd) * dt * 2.8
-				mcCam.x = math.clamp(mcCam.x + math.cos(mcCam.yaw) * walkSpeed, 1.2, 7.8)
-				mcCam.z = math.clamp(mcCam.z + math.sin(mcCam.yaw) * walkSpeed, 1.2, 7.8)
-			end
-
-			mcCam.vy -= 18 * dt
-			mcCam.y += mcCam.vy * dt
-			local gx, gz = math.clamp(math.floor(mcCam.x), 1, 8), math.clamp(math.floor(mcCam.z), 1, 8)
-			local groundY = PLAYER_EYE_HEIGHT
-			for y = 8, 1, -1 do
-				if getBlock(gx, y, gz) then groundY = y + PLAYER_EYE_HEIGHT; break end
-			end
-			if mcCam.y <= groundY then mcCam.y = groundY; mcCam.vy = 0; mcCam.grounded = true end
-		end
-
-		if isPaused or inFlight > 1 or not activeEndpoint or (os.clock() - lastUpdate < 0.05) then return end
-		lastUpdate = os.clock()
-
-		local t = os.clock()
-		local vp = camera.ViewportSize
-		local candidates = {}
-		local ignoreList = { player.Character }
-		for _, p in ipairs(createdParts) do table.insert(ignoreList, p) end
-		rayParams.FilterDescendantsInstances = ignoreList
-
-		local fwdX, fwdY, fwdZ = getLookVector()
-		local rightX, rightZ = -math.sin(mcCam.yaw), math.cos(mcCam.yaw)
-		local midCol, midRow = math.floor(activeCols / 2), math.floor(activeRows / 2)
-
-		for _, entry in ipairs(gridMap) do
-			if entry.part and entry.part.Parent then
-				local c, r = entry.col, entry.row
-				local colOut = BLACK
-
-				if currentMode == "Capture" then
-					local sx = ((c - 0.5) / activeCols) * vp.X
-					local sy = ((activeRows - r + 0.5) / activeRows) * vp.Y
-					local ray = camera:ViewportPointToRay(sx, sy)
-					local hit = workspace:Raycast(ray.Origin, ray.Direction * 350, rayParams)
-					colOut = (hit and hit.Instance) and hit.Instance.Color or Color3.fromRGB(115, 180, 245)
-
-				elseif currentMode == "Minecraft" then
-					local rdx = fwdX + rightX * entry.u
-					local rdy = fwdY + entry.v
-					local rdz = fwdZ + rightZ * entry.u
-					local blk, _, _, _, _, _, _, shade = castVoxelRay(mcCam.x, mcCam.y, mcCam.z, rdx, rdy, rdz)
-					if blk then
-						local bc = blockPalette[blk]
-						colOut = Color3.new(math.min(1, bc.R * shade), math.min(1, bc.G * shade), math.min(1, bc.B * shade))
-					else
-						colOut = Color3.fromRGB(120, 185, 250)
-					end
-					if c == midCol and r == midRow then colOut = WHITE end
-
-				elseif currentMode == "Flamingo" then
-					if r <= math.max(1, math.floor(activeRows * 0.1)) then
-						colOut = (c <= ((t * 5) % activeCols)) and Color3.fromRGB(230, 30, 30) or Color3.fromRGB(60, 60, 65)
-					else
-						local nx = ((c / activeCols) * 2 - 1) - math.sin(t * 20) * 0.06
-						local ny = ((r / activeRows) * 2 - 1) - math.cos(t * 16) * 0.05
-						if math.abs(nx) < 0.28 and ny > 0.05 and ny < 0.65 then
-							colOut = Color3.fromRGB(245, 205, 48)
-							if math.abs(nx) < 0.14 and ny > 0.12 and ny < 0.34 and (math.floor(t * 8) % 2 == 0) then colOut = Color3.fromRGB(185, 25, 25)
-							elseif math.abs(math.abs(nx) - 0.1) < 0.04 and math.abs(ny - 0.46) < 0.05 then colOut = BLACK end
-						elseif math.abs(nx) < 0.44 and ny <= 0.05 and ny > -0.75 then colOut = Color3.fromRGB(215, 40, 40)
-						else colOut = Color3.fromRGB(130, 195, 255) end
-					end
-
 				elseif currentMode == "Notepad" then
 					colOut = Color3.fromRGB(245, 247, 252)
 					local lineIdx = math.floor((activeRows - r) / 8)
@@ -856,26 +859,35 @@ local function buildCustomServerScreen(cols, rows, pixelSize)
 				end
 			end
 		end
-
 		if #candidates > 0 then
 			if #candidates > MAX_UPDATES_PER_TICK then
 				table.sort(candidates, function(a, b) return a.diff > b.diff end)
 			end
 			local sendCount = math.min(#candidates, MAX_UPDATES_PER_TICK)
 			local colorBatch = {}
+			local appliedItems = {}
 			for i = 1, sendCount do
 				local item = candidates[i]
+				local finalCol = Color3.fromRGB(math.min(255, item.r), math.min(255, item.g), math.min(255, item.b))
 				item.entry.lastR, item.entry.lastG, item.entry.lastB = item.r, item.g, item.b
-				table.insert(colorBatch, {
-					Part = item.entry.part,
-					Color = Color3.fromRGB(math.min(255, item.r), math.min(255, item.g), math.min(255, item.b)),
-					UnionColoring = true
-				})
+				table.insert(colorBatch, { Part = item.entry.part, Color = finalCol, UnionColoring = true })
+				table.insert(appliedItems, { entry = item.entry, color = finalCol })
 			end
 
 			inFlight += 1
+			local sendStart = os.clock()
 			task.spawn(function()
 				pcall(function() activeEndpoint:InvokeServer("SyncColor", colorBatch) end)
+				local roundTripMs = math.floor((os.clock() - sendStart) * 1000)
+
+				if showServerPreview then
+					previewHeader.Text = "Server View | Delay: " .. roundTripMs .. "ms"
+					for _, app in ipairs(appliedItems) do
+						if app.entry.preview then
+							app.entry.preview.BackgroundColor3 = app.color
+						end
+					end
+				end
 				inFlight = math.max(0, inFlight - 1)
 			end)
 		end
@@ -892,34 +904,37 @@ end)
 btnPresetLow.MouseButton1Click:Connect(function() task.spawn(function() buildCustomServerScreen(24, 14, 0.45) end) end)
 btnPresetMed.MouseButton1Click:Connect(function() task.spawn(function() buildCustomServerScreen(32, 18, 0.35) end) end)
 btnPresetHd.MouseButton1Click:Connect(function() task.spawn(function() buildCustomServerScreen(48, 27, 0.25) end) end)
+
 btnCustomBuild.MouseButton1Click:Connect(function()
-local c = math.clamp(math.floor(tonumber(boxCols.Text) or 36), 16, 80)
-local r = math.clamp(math.floor(tonumber(boxRows.Text) or 20), 10, 50)
-local s = math.clamp(tonumber(boxStud.Text) or 0.3, 0.05, 3.0)
-task.spawn(function() buildCustomServerScreen(c, r, s) end)
+	local c = math.clamp(math.floor(tonumber(boxCols.Text) or 36), 16, 80)
+	local r = math.clamp(math.floor(tonumber(boxRows.Text) or 20), 10, 50)
+	local s = math.clamp(tonumber(boxStud.Text) or 0.3, 0.05, 3.0)
+	task.spawn(function() buildCustomServerScreen(c, r, s) end)
 end)
+
 checkButton.MouseButton1Click:Connect(function()
-local tool, endpoint = findBuildingTool()
-if tool then
-checkButton.Text = "Testing Lag..."
-checkButton.BackgroundColor3 = Color3.fromRGB(45, 160, 75)
-setupModal.Visible = true
-pingLabel.Text = "Testing server SyncAPI speed..."
-task.spawn(function()
-local autoC, autoR, autoS, ms = benchmarkAndAutoSelect(tool, endpoint)
-boxCols.Text = tostring(autoC)
-boxRows.Text = tostring(autoR)
-boxStud.Text = tostring(autoS)
-pingLabel.Text = "Ping: " .. ms .. "ms -> Recommended: " .. autoC .. "x" .. autoR .. " (" .. autoS .. " stud)"btnAutoBuild.Text = "Build Auto (" .. autoC .. "x" .. autoR .. " @ " .. autoS .. " stud)"
-checkButton.Text = "Check Inventory"
-checkButton.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
-end)
-else
-isActivated, controlPanel.Visible, setupModal.Visible = false, false, false
-checkButton.Text = "No SyncAPI Tool Found"
-checkButton.BackgroundColor3 = Color3.fromRGB(170, 50, 50)
-task.wait(2)
-checkButton.Text = "Check Inventory"
-checkButton.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
-end
+	local tool, endpoint = findBuildingTool()
+	if tool then
+		checkButton.Text = "Testing Lag..."
+		checkButton.BackgroundColor3 = Color3.fromRGB(45, 160, 75)
+		setupModal.Visible = true
+		pingLabel.Text = "Testing server SyncAPI speed..."
+		task.spawn(function()
+			local autoC, autoR, autoS, ms = benchmarkAndAutoSelect(tool, endpoint)
+			boxCols.Text = tostring(autoC)
+			boxRows.Text = tostring(autoR)
+			boxStud.Text = tostring(autoS)
+			pingLabel.Text = "Ping: " .. ms .. "ms -> Recommended: " .. autoC .. "x" .. autoR .. " (" .. autoS .. " stud)"
+			btnAutoBuild.Text = "Build Auto (" .. autoC .. "x" .. autoR .. " @ " .. autoS .. " stud)"
+			checkButton.Text = "Check Inventory"
+			checkButton.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+		end)
+	else
+		isActivated, controlPanel.Visible, setupModal.Visible = false, false, false
+		checkButton.Text = "No SyncAPI Tool Found"
+		checkButton.BackgroundColor3 = Color3.fromRGB(170, 50, 50)
+		task.wait(2)
+		checkButton.Text = "Check Inventory"
+		checkButton.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+	end
 end)
