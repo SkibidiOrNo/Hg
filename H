@@ -1,6 +1,7 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
@@ -178,34 +179,62 @@ btnTogglePlay.MouseButton1Click:Connect(function()
 	btnTogglePlay.Text = isPaused and "Reactivate" or "Stop / Pause"
 	btnTogglePlay.BackgroundColor3 = isPaused and Color3.fromRGB(45, 160, 75) or Color3.fromRGB(185, 55, 55)
 end)
-local targetKeywords = { "f3x", "btools", "fork", "fork3x", "forkf3x", "building tools" }
+local targetKeywords = { "building tools", "f3x", "fork3x", "forkf3x", "fork", "btools" }
+
+local function extractEndpointFromTool(tool)
+	-- 1. Official F3X "Building Tools" structure: SyncAPI -> ServerEndpoint
+	local syncApi = tool:FindFirstChild("SyncAPI", true)
+	if syncApi then
+		local ep = syncApi:FindFirstChild("ServerEndpoint") or syncApi:FindFirstChildWhichIsA("RemoteFunction", true)
+		if ep and ep:IsA("RemoteFunction") then return ep end
+	end
+
+	-- 2. Check for any RemoteFunction anywhere inside "Building Tools"
+	for _, desc in ipairs(tool:GetDescendants()) do
+		if desc:IsA("RemoteFunction") then
+			return desc
+		end
+	end
+
+	-- 3. Some versions of Building Tools place SyncAPI / ServerEndpoint in ReplicatedStorage
+	local repSync = ReplicatedStorage:FindFirstChild("SyncAPI", true)
+	if repSync then
+		local ep = repSync:FindFirstChild("ServerEndpoint") or repSync:FindFirstChildWhichIsA("RemoteFunction", true)
+		if ep and ep:IsA("RemoteFunction") then return ep end
+	end
+
+	return nil
+end
 
 local function findBuildingToolAndEndpoint()
-	local containers = { player:FindFirstChild("Backpack"), player.Character }
-	for _, container in ipairs(containers) do
-		if container then
-			for _, item in ipairs(container:GetChildren()) do
-				if item:IsA("Tool") or item:IsA("HopperBin") then
-					local itemName = string.lower(item.Name)
-					for _, keyword in ipairs(targetKeywords) do
-						if string.find(itemName, keyword) then
-							local syncApi = item:FindFirstChild("SyncAPI", true)
-							local endpoint = syncApi and syncApi:FindFirstChild("ServerEndpoint")
-							return item, endpoint
+	local containers = { player.Character, player:FindFirstChild("Backpack") }
+	local bestTool = nil
+
+	for _, keyword in ipairs(targetKeywords) do
+		for _, container in ipairs(containers) do
+			if container then
+				for _, item in ipairs(container:GetChildren()) do
+					if (item:IsA("Tool") or item:IsA("HopperBin")) and string.find(string.lower(item.Name), keyword, 1, true) then
+						local ep = extractEndpointFromTool(item)
+						if ep then
+							return item, ep
+						elseif not bestTool then
+							bestTool = item
 						end
 					end
 				end
 			end
 		end
 	end
-	return nil, nil
+
+	return bestTool, nil
 end
 
 task.spawn(function()
 	while screenGui.Parent do
 		task.wait(0.4)
-		local tool, endpoint = findBuildingToolAndEndpoint()
-		if not tool or not endpoint then
+		local tool = findBuildingToolAndEndpoint()
+		if not tool then
 			if controlPanel.Visible then controlPanel.Visible = false end
 		elseif isActivated and not isUiHidden and not controlPanel.Visible then
 			controlPanel.Visible = true
@@ -219,12 +248,23 @@ local function createServerScreen(tool, endpoint)
 		renderConnection = nil
 	end
 
-	-- Equip the building tool so server replication is active for everyone
+	-- Equip "Building Tools" so F3X initializes its server scripts
 	local character = player.Character or player.CharacterAdded:Wait()
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	if tool.Parent == player.Backpack and humanoid then
 		humanoid:EquipTool(tool)
-		task.wait(0.15)
+		task.wait(0.3)
+	end
+
+	-- Re-scan after equipping in case "Building Tools" unpacked SyncAPI on equip
+	if not endpoint then
+		endpoint = extractEndpointFromTool(tool)
+	end
+
+	if not endpoint then
+		checkButton.Text = "No Endpoint in " .. tool.Name
+		checkButton.BackgroundColor3 = Color3.fromRGB(200, 130, 30)
+		return
 	end
 
 	if #createdParts > 0 then
@@ -532,7 +572,6 @@ local function createServerScreen(tool, endpoint)
 		return nil
 	end
 
-	-- Throttled to 6 FPS (0.16s) + 32-level color quantization so host never lags
 	local lastUpdate, isUpdating = 0, false
 
 	renderConnection = RunService.Heartbeat:Connect(function()
@@ -611,7 +650,6 @@ local function createServerScreen(tool, endpoint)
 					else sampledColor = Color3.fromRGB(5, 15, 8) end
 				end
 
-				-- 32-step color quantization: cuts network spam by ~75% so host never lags
 				local qr = math.floor(sampledColor.R * 31 + 0.5) * 8
 				local qg = math.floor(sampledColor.G * 31 + 0.5) * 8
 				local qb = math.floor(sampledColor.B * 31 + 0.5) * 8
@@ -645,14 +683,10 @@ end
 
 checkButton.MouseButton1Click:Connect(function()
 	local tool, endpoint = findBuildingToolAndEndpoint()
-	if tool and endpoint then
+	if tool then
 		checkButton.Text = "Equipping & Building..."
 		checkButton.BackgroundColor3 = Color3.fromRGB(45, 160, 75)
 		task.spawn(function() createServerScreen(tool, endpoint) end)
-	elseif tool and not endpoint then
-		controlPanel.Visible = false
-		checkButton.Text = "Found, no SyncAPI!"
-		checkButton.BackgroundColor3 = Color3.fromRGB(200, 130, 30)
 	else
 		isActivated, controlPanel.Visible = false, false
 		checkButton.Text = "No F3X/Fork3X Found"
