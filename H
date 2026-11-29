@@ -1030,4 +1030,4 @@ local function buildCustomServerScreen(cols, rows, pixelSize)
 		local t0 = os.clock()
 		while doneInWave < targetInWave and (os.clock() - t0 < 2.8) do task.wait() end
 		checkButton.Text = "Built " .. #gridMap .. "/" .. #coords
-	end
+	end)
