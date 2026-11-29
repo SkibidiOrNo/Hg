@@ -154,7 +154,6 @@ local btnMcJump = makeMcBtn("MC Jump", UDim2.new(0, 74, 0, 140), UDim2.new(0, 70
 local btnLookUp = makeMcBtn("Look ▲", UDim2.new(0, 0, 0, 35), UDim2.new(0, 68, 0, 64), Color3.fromRGB(60, 65, 80))
 local btnLookDown = makeMcBtn("Look ▼", UDim2.new(0, 0, 0, 105), UDim2.new(0, 68, 0, 64), Color3.fromRGB(60, 65, 80))
 
--- Hotbar for Minecraft Blocks
 local mcHotbar = Instance.new("Frame")
 mcHotbar.Size = UDim2.new(0, 280, 0, 44)
 mcHotbar.Position = UDim2.new(0.5, -140, 1, -182)
@@ -197,7 +196,6 @@ local createdParts, pixelFrames = {}, {}
 local badAppleStart = os.clock()
 local notepadText = "HELLO ROBLOX!"
 
--- Scalable Mobile Notepad Window
 local notepadFrame = Instance.new("Frame")
 notepadFrame.Size = UDim2.new(0, 320, 0, 220)
 notepadFrame.Position = UDim2.new(0.05, 0, 0.2, 0)
@@ -298,37 +296,40 @@ UserInputService.InputEnded:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then scaling = false end
 end)
 
--- 3D Mini-Minecraft World (8x8 Chunk, 3 Layers + Tree + Jump & Pitch Look)
 local mcWorld = {}
 local mcCam = { x = 2.2, y = 5.2, z = 2.2, yaw = 0.78, pitch = -0.25, vy = 0, grounded = false }
+
+local function setBlock(x, y, z, val)
+	mcWorld[x .. "_" .. y .. "_" .. z] = val
+end
+
+local function getBlock(x, y, z)
+	return mcWorld[x .. "_" .. y .. "_" .. z]
+end
 
 local function resetMinecraftChunk()
 	mcWorld = {}
 	for x = 1, 8 do
-		mcWorld[x] = {}
-		for y = 1, 8 do
-			mcWorld[x][y] = {}
+		for y = 1, 3 do
 			for z = 1, 8 do
-				if y == 1 then mcWorld[x][y][z] = "stone"
-				elseif y == 2 then mcWorld[x][y][z] = "dirt"
-				elseif y == 3 then mcWorld[x][y][z] = "grass"
-				else mcWorld[x][y][z] = nil end
+				if y == 1 then setBlock(x, y, z, "stone")
+				elseif y == 2 then setBlock(x, y, z, "dirt")
+				elseif y == 3 then setBlock(x, y, z, "grass") end
 			end
 		end
 	end
-	-- Oak tree trunk at (6, 4..6, 6) and canopy at y = 6..8
-	mcWorld[6][4][6] = "wood"
-	mcWorld[6][5][6] = "wood"
-	mcWorld[6][6][6] = "wood"
+	setBlock(6, 4, 6, "wood")
+	setBlock(6, 5, 6, "wood")
+	setBlock(6, 6, 6, "wood")
 	for lx = 5, 7 do
 		for lz = 5, 7 do
 			if not (lx == 6 and lz == 6) then
-				mcWorld[lx][6][lz] = "leaf"
+				setBlock(lx, 6, lz, "leaf")
 			end
-			mcWorld[lx][7][lz] = "leaf"
+			setBlock(lx, 7, lz, "leaf")
 		end
 	end
-	mcWorld[6][8][6] = "leaf"
+	setBlock(6, 8, 6, "leaf")
 	mcCam = { x = 2.2, y = 5.2, z = 2.2, yaw = 0.78, pitch = -0.25, vy = 0, grounded = false }
 end
 resetMinecraftChunk()
@@ -345,7 +346,7 @@ local function castVoxelRay(ox, oy, oz, dx, dy, dz)
 		local by = math.floor(oy + dy * dist)
 		local bz = math.floor(oz + dz * dist)
 		if bx >= 1 and bx <= 8 and by >= 1 and by <= 8 and bz >= 1 and bz <= 8 then
-			local blk = mcWorld[bx][by][bz]
+			local blk = getBlock(bx, by, bz)
 			if blk then
 				local shade = (by ~= prevY) and 1.05 or ((bx ~= prevX) and 0.88 or 0.75)
 				return blk, bx, by, bz, prevX, prevY, prevZ, shade
@@ -359,14 +360,14 @@ end
 btnLeftClick.MouseButton1Click:Connect(function()
 	local dx, dy, dz = getLookVector()
 	local blk, bx, by, bz = castVoxelRay(mcCam.x, mcCam.y, mcCam.z, dx, dy, dz)
-	if blk and by >= 1 then mcWorld[bx][by][bz] = nil end
+	if blk and by >= 1 then setBlock(bx, by, bz, nil) end
 end)
 
 btnRightClick.MouseButton1Click:Connect(function()
 	local dx, dy, dz = getLookVector()
 	local blk, _, _, _, px, py, pz = castVoxelRay(mcCam.x, mcCam.y, mcCam.z, dx, dy, dz)
 	if blk and px >= 1 and px <= 8 and py >= 1 and py <= 8 and pz >= 1 and pz <= 8 then
-		if not mcWorld[px][py][pz] then mcWorld[px][py][pz] = mcSlots[selectedSlot].id end
+		if not getBlock(px, py, pz) then setBlock(px, py, pz, mcSlots[selectedSlot].id) end
 	end
 end)
 
@@ -514,14 +515,12 @@ local function createHighFpsScreen(tool, endpoint)
 
 	local rootPart = character:WaitForChild("HumanoidRootPart")
 
-	-- Exact 160 x 90 screen at 0.1 studs per pixel = 16.0 x 9.0 studs physical size!
 	local cols, rows = 160, 90
 	local pixelStud = 0.1
-	local screenWidth = cols * pixelStud -- 16.0 studs
-	local screenHeight = rows * pixelStud -- 9.0 studs
+	local screenWidth = cols * pixelStud
+	local screenHeight = rows * pixelStud
 	local screenOrigin = rootPart.CFrame * CFrame.new(0, 5.5, -16)
 
-	-- Spawn a single fast F3X server backing plate so it builds in <0.2s with zero lag
 	local ok, backingPart = pcall(function()
 		return activeEndpoint:InvokeServer("CreatePart", "Normal", screenOrigin, workspace)
 	end)
@@ -536,7 +535,6 @@ local function createHighFpsScreen(tool, endpoint)
 		activeEndpoint:InvokeServer("SyncResize", {{ Part = backingPart, CFrame = screenOrigin, Size = Vector3.new(screenWidth, screenHeight, 0.2) }})
 	end)
 
-	-- Attach 160x90 (14,400 pixels, 0.1 stud each) high-speed SurfaceGui renderer
 	local surfGui = Instance.new("SurfaceGui")
 	surfGui.Name = "Screen160x90"
 	surfGui.Face = Enum.NormalId.Back
@@ -590,10 +588,8 @@ local function createHighFpsScreen(tool, endpoint)
 	local rayParams = RaycastParams.new()
 	rayParams.FilterType = Enum.RaycastFilterType.Exclude
 
-	-- Render at 2x2 sub-blocks across 160x90 (80x45 rays -> 14,400 pixels) for locked 30+ FPS
 	local lastFrame = 0
 	renderConnection = RunService.Heartbeat:Connect(function(dt)
-		-- Update Minecraft physics (WASD / Thumbstick, Jump Gravity & Look Up/Down Pitch)
 		if currentMode == "Minecraft" and not isPaused then
 			if lookingUp then mcCam.pitch = math.clamp(mcCam.pitch + dt * 1.4, -1.2, 1.2) end
 			if lookingDown then mcCam.pitch = math.clamp(mcCam.pitch - dt * 1.4, -1.2, 1.2) end
@@ -607,13 +603,12 @@ local function createHighFpsScreen(tool, endpoint)
 				mcCam.yaw = math.atan2(moveDir.Z, moveDir.X)
 			end
 
-			-- Gravity & ground collision
 			mcCam.vy -= 18 * dt
 			mcCam.y += mcCam.vy * dt
 			local gx, gz = math.clamp(math.floor(mcCam.x), 1, 8), math.clamp(math.floor(mcCam.z), 1, 8)
 			local groundY = 1.6
 			for y = 8, 1, -1 do
-				if mcWorld[gx][y][gz] then groundY = y + 1.6; break end
+				if getBlock(gx, y, gz) then groundY = y + 1.6; break end
 			end
 			if mcCam.y <= groundY then
 				mcCam.y = groundY
@@ -656,7 +651,6 @@ local function createHighFpsScreen(tool, endpoint)
 					else
 						colOut = Color3.fromRGB(120, 185, 250)
 					end
-					-- Crosshair in center
 					if math.abs(c - 80) <= 1 and math.abs(r - 45) <= 1 then colOut = WHITE end
 
 				elseif currentMode == "Flamingo" then
