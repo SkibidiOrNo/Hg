@@ -81,7 +81,7 @@ Instance.new("UICorner", controlPanel).CornerRadius = UDim.new(0, 10)
 local panelTitle = Instance.new("TextLabel")
 panelTitle.Size = UDim2.new(1, 0, 0, 26)
 panelTitle.BackgroundTransparency = 1
-panelTitle.Text = "160x90 High-FPS Screen (Drag)"
+panelTitle.Text = "Server-Visible Screen Modes (Drag)"
 panelTitle.TextColor3 = Color3.fromRGB(220, 225, 240)
 panelTitle.Font = Enum.Font.SourceSansBold
 panelTitle.TextSize = 16
@@ -192,7 +192,7 @@ end
 local isActivated, isPaused, isUiHidden = false, false, false
 local currentMode = "Capture"
 local renderConnection = nil
-local createdParts, pixelFrames = {}, {}
+local createdParts, gridMap = {}, {}
 local badAppleStart = os.clock()
 local notepadText = "HELLO ROBLOX!"
 
@@ -296,8 +296,10 @@ UserInputService.InputEnded:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then scaling = false end
 end)
 
+-- Taller & Bigger Minecraft Player (Eye Height = 2.7 blocks above ground, wide 1.15 FOV)
+local PLAYER_EYE_HEIGHT = 2.7
 local mcWorld = {}
-local mcCam = { x = 2.2, y = 5.2, z = 2.2, yaw = 0.78, pitch = -0.25, vy = 0, grounded = false }
+local mcCam = { x = 2.0, y = 4.0 + PLAYER_EYE_HEIGHT, z = 2.0, yaw = 0.78, pitch = -0.32, vy = 0, grounded = false }
 
 local function setBlock(x, y, z, val)
 	mcWorld[x .. "_" .. y .. "_" .. z] = val
@@ -330,7 +332,7 @@ local function resetMinecraftChunk()
 		end
 	end
 	setBlock(6, 8, 6, "leaf")
-	mcCam = { x = 2.2, y = 5.2, z = 2.2, yaw = 0.78, pitch = -0.25, vy = 0, grounded = false }
+	mcCam = { x = 2.0, y = 4.0 + PLAYER_EYE_HEIGHT, z = 2.0, yaw = 0.78, pitch = -0.32, vy = 0, grounded = false }
 end
 resetMinecraftChunk()
 
@@ -341,7 +343,7 @@ end
 
 local function castVoxelRay(ox, oy, oz, dx, dy, dz)
 	local prevX, prevY, prevZ = math.floor(ox), math.floor(oy), math.floor(oz)
-	for dist = 0.35, 11.0, 0.2 do
+	for dist = 0.4, 12.0, 0.22 do
 		local bx = math.floor(ox + dx * dist)
 		local by = math.floor(oy + dy * dist)
 		local bz = math.floor(oz + dz * dist)
@@ -373,7 +375,7 @@ end)
 
 btnMcJump.MouseButton1Click:Connect(function()
 	if mcCam.grounded then
-		mcCam.vy = 6.2
+		mcCam.vy = 7.2
 		mcCam.grounded = false
 	end
 end)
@@ -386,7 +388,7 @@ btnLookDown.InputEnded:Connect(function() lookingDown = false end)
 
 UserInputService.InputBegan:Connect(function(input, gp)
 	if gp or currentMode ~= "Minecraft" then return end
-	if input.KeyCode == Enum.KeyCode.Space and mcCam.grounded then mcCam.vy = 6.2; mcCam.grounded = false end
+	if input.KeyCode == Enum.KeyCode.Space and mcCam.grounded then mcCam.vy = 7.2; mcCam.grounded = false end
 	if input.KeyCode == Enum.KeyCode.Up then lookingUp = true end
 	if input.KeyCode == Enum.KeyCode.Down then lookingDown = true end
 end)
@@ -486,11 +488,11 @@ player.CharacterAdded:Connect(function(newChar)
 			task.wait(0.2)
 		end
 		activeEndpoint = ep or getSyncEndpoint(tool)
-		if #pixelFrames > 0 and not isUiHidden then controlPanel.Visible = true end
+		if #gridMap > 0 and not isUiHidden then controlPanel.Visible = true end
 	end
 end)
 
-local function createHighFpsScreen(tool, endpoint)
+local function createServerPixelScreen(tool, endpoint)
 	if renderConnection then renderConnection:Disconnect(); renderConnection = nil end
 
 	local character = player.Character or player.CharacterAdded:Wait()
@@ -508,51 +510,83 @@ local function createHighFpsScreen(tool, endpoint)
 	end
 
 	if #createdParts > 0 then
-		pcall(function() activeEndpoint:InvokeServer("Remove", createdParts) end)
+		for i = 1, #createdParts, 300 do
+			local chunk = {}
+			for j = i, math.min(i + 299, #createdParts) do table.insert(chunk, createdParts[j]) end
+			pcall(function() activeEndpoint:InvokeServer("Remove", chunk) end)
+		end
 		createdParts = {}
 	end
-	pixelFrames = {}
+	gridMap = {}
 
 	local rootPart = character:WaitForChild("HumanoidRootPart")
 
-	local cols, rows = 160, 90
-	local pixelStud = 0.1
-	local screenWidth = cols * pixelStud
-	local screenHeight = rows * pixelStud
-	local screenOrigin = rootPart.CFrame * CFrame.new(0, 5.5, -16)
+	-- Server-visible 48 x 27 = 1,296 F3X blocks at 0.25 x 0.25 x 0.25 studs
+	local cols, rows = 48, 27
+	local pixelSize = 0.25
+	local screenOrigin = rootPart.CFrame * CFrame.new(0, 1.5, -16)
 
-	local ok, backingPart = pcall(function()
-		return activeEndpoint:InvokeServer("CreatePart", "Normal", screenOrigin, workspace)
-	end)
-	if not ok or not backingPart then return end
-	table.insert(createdParts, backingPart)
-
-	pcall(function()
-		activeEndpoint:InvokeServer("SyncAnchor", {{ Part = backingPart, Anchored = true }})
-		activeEndpoint:InvokeServer("SyncCollision", {{ Part = backingPart, CanCollide = false }})
-		activeEndpoint:InvokeServer("SyncMaterial", {{ Part = backingPart, Material = Enum.Material.SmoothPlastic }})
-		activeEndpoint:InvokeServer("SyncColor", {{ Part = backingPart, Color = Color3.fromRGB(15, 15, 20), UnionColoring = true }})
-		activeEndpoint:InvokeServer("SyncResize", {{ Part = backingPart, CFrame = screenOrigin, Size = Vector3.new(screenWidth, screenHeight, 0.2) }})
-	end)
-
-	local surfGui = Instance.new("SurfaceGui")
-	surfGui.Name = "Screen160x90"
-	surfGui.Face = Enum.NormalId.Back
-	surfGui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
-	surfGui.CanvasSize = Vector2.new(cols, rows)
-	surfGui.Parent = backingPart
-
+	local coords = {}
 	for r = 1, rows do
-		pixelFrames[r] = {}
 		for c = 1, cols do
-			local px = Instance.new("Frame")
-			px.BorderSizePixel = 0
-			px.Size = UDim2.fromOffset(1, 1)
-			px.Position = UDim2.fromOffset(c - 1, rows - r)
-			px.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
-			px.Parent = surfGui
-			pixelFrames[r][c] = px
+			local xOffset = (c - (cols / 2) - 0.5) * pixelSize
+			local yOffset = (r - 0.5) * pixelSize
+			local zJitter = ((r + c) % 2 == 0) and 0.002 or 0
+			table.insert(coords, {
+				row = r, col = c,
+				cframe = screenOrigin * CFrame.new(xOffset, yOffset, zJitter)
+			})
 		end
+	end
+
+	local waveSize = 60
+	for startIdx = 1, #coords, waveSize do
+		local endIdx = math.min(startIdx + waveSize - 1, #coords)
+		local doneInWave = 0
+		local targetInWave = endIdx - startIdx + 1
+
+		for i = startIdx, endIdx do
+			local info = coords[i]
+			task.spawn(function()
+				local spawnPos = info.cframe * CFrame.new(0, 55, 0)
+				local ok, part = pcall(function()
+					return activeEndpoint:InvokeServer("CreatePart", "Normal", spawnPos, workspace)
+				end)
+				if not ok or not part then
+					task.wait(0.12)
+					ok, part = pcall(function()
+						return activeEndpoint:InvokeServer("CreatePart", "Normal", spawnPos, workspace)
+					end)
+				end
+				if ok and part then
+					table.insert(createdParts, part)
+					table.insert(gridMap, {
+						part = part, row = info.row, col = info.col,
+						cframe = info.cframe, lastR = -1, lastG = -1, lastB = -1
+					})
+				end
+				doneInWave += 1
+			end)
+		end
+
+		local t0 = os.clock()
+		while doneInWave < targetInWave and (os.clock() - t0 < 2.8) do task.wait() end
+		task.wait(0.04)
+	end
+
+	for i = 1, #gridMap, 325 do
+		local resizeBatch, anchorBatch, collisionBatch, materialBatch = {}, {}, {}, {}
+		for j = i, math.min(i + 324, #gridMap) do
+			local entry = gridMap[j]
+			table.insert(anchorBatch, { Part = entry.part, Anchored = true })
+			table.insert(collisionBatch, { Part = entry.part, CanCollide = false })
+			table.insert(materialBatch, { Part = entry.part, Material = Enum.Material.SmoothPlastic })
+			table.insert(resizeBatch, { Part = entry.part, CFrame = entry.cframe, Size = Vector3.new(pixelSize, pixelSize, pixelSize) })
+		end
+		task.spawn(function() pcall(function() activeEndpoint:InvokeServer("SyncAnchor", anchorBatch) end) end)
+		task.spawn(function() pcall(function() activeEndpoint:InvokeServer("SyncCollision", collisionBatch) end) end)
+		task.spawn(function() pcall(function() activeEndpoint:InvokeServer("SyncMaterial", materialBatch) end) end)
+		pcall(function() activeEndpoint:InvokeServer("SyncResize", resizeBatch) end)
 	end
 
 	isActivated, isPaused = true, false
@@ -588,27 +622,44 @@ local function createHighFpsScreen(tool, endpoint)
 	local rayParams = RaycastParams.new()
 	rayParams.FilterType = Enum.RaycastFilterType.Exclude
 
-	local lastFrame = 0
+	local lastUpdate, isSending = 0, false
+	local MAX_PIXELS_PER_TICK = 160
+
 	renderConnection = RunService.Heartbeat:Connect(function(dt)
+		-- Smooth, slow camera turning + forward/backward walking in Minecraft
 		if currentMode == "Minecraft" and not isPaused then
-			if lookingUp then mcCam.pitch = math.clamp(mcCam.pitch + dt * 1.4, -1.2, 1.2) end
-			if lookingDown then mcCam.pitch = math.clamp(mcCam.pitch - dt * 1.4, -1.2, 1.2) end
+			if lookingUp then mcCam.pitch = math.clamp(mcCam.pitch + dt * 1.1, -1.1, 1.1) end
+			if lookingDown then mcCam.pitch = math.clamp(mcCam.pitch - dt * 1.1, -1.1, 1.1) end
 
 			local curChar = player.Character
 			local hum = curChar and curChar:FindFirstChildOfClass("Humanoid")
 			local moveDir = hum and hum.MoveDirection or Vector3.zero
 			if moveDir.Magnitude > 0.1 then
-				mcCam.x = math.clamp(mcCam.x + moveDir.X * dt * 3.8, 1.2, 7.8)
-				mcCam.z = math.clamp(mcCam.z + moveDir.Z * dt * 3.8, 1.2, 7.8)
-				mcCam.yaw = math.atan2(moveDir.Z, moveDir.X)
+				-- Project movement onto camera's relative forward & sideways axes
+				local camLook = camera.CFrame.LookVector
+				local camRight = camera.CFrame.RightVector
+				local flatFwd = Vector3.new(camLook.X, 0, camLook.Z).Unit
+				local flatRight = Vector3.new(camRight.X, 0, camRight.Z).Unit
+
+				local forwardAmount = moveDir:Dot(flatFwd)
+				local turnAmount = moveDir:Dot(flatRight)
+
+				-- Slow, smooth yaw turn when pressing Left / Right (A / D or left/right on thumbstick)
+				mcCam.yaw += turnAmount * dt * 1.35
+
+				-- Walk forward / backward smoothly along facing direction
+				local walkSpeed = forwardAmount * dt * 2.8
+				mcCam.x = math.clamp(mcCam.x + math.cos(mcCam.yaw) * walkSpeed, 1.2, 7.8)
+				mcCam.z = math.clamp(mcCam.z + math.sin(mcCam.yaw) * walkSpeed, 1.2, 7.8)
 			end
 
+			-- Gravity with taller 2.7-block eye height
 			mcCam.vy -= 18 * dt
 			mcCam.y += mcCam.vy * dt
 			local gx, gz = math.clamp(math.floor(mcCam.x), 1, 8), math.clamp(math.floor(mcCam.z), 1, 8)
-			local groundY = 1.6
+			local groundY = PLAYER_EYE_HEIGHT
 			for y = 8, 1, -1 do
-				if getBlock(gx, y, gz) then groundY = y + 1.6; break end
+				if getBlock(gx, y, gz) then groundY = y + PLAYER_EYE_HEIGHT; break end
 			end
 			if mcCam.y <= groundY then
 				mcCam.y = groundY
@@ -617,30 +668,36 @@ local function createHighFpsScreen(tool, endpoint)
 			end
 		end
 
-		if isPaused or not backingPart or not backingPart.Parent or (os.clock() - lastFrame < 0.033) then return end
-		lastFrame = os.clock()
+		if isPaused or isSending or not activeEndpoint or (os.clock() - lastUpdate < 0.08) then return end
+		lastUpdate = os.clock()
 
 		local t = os.clock()
 		local vp = camera.ViewportSize
-		rayParams.FilterDescendantsInstances = { player.Character, backingPart }
+		local candidates = {}
+
+		local ignoreList = { player.Character }
+		for _, p in ipairs(createdParts) do table.insert(ignoreList, p) end
+		rayParams.FilterDescendantsInstances = ignoreList
 
 		local fwdX, fwdY, fwdZ = getLookVector()
 		local rightX, rightZ = -math.sin(mcCam.yaw), math.cos(mcCam.yaw)
 
-		for r = 1, rows, 2 do
-			for c = 1, cols, 2 do
+		for _, entry in ipairs(gridMap) do
+			if entry.part and entry.part.Parent then
+				local c, r = entry.col, entry.row
 				local colOut = BLACK
 
 				if currentMode == "Capture" then
-					local sx = ((c + 0.5) / cols) * vp.X
+					local sx = ((c - 0.5) / cols) * vp.X
 					local sy = ((rows - r + 0.5) / rows) * vp.Y
 					local ray = camera:ViewportPointToRay(sx, sy)
 					local hit = workspace:Raycast(ray.Origin, ray.Direction * 350, rayParams)
 					colOut = (hit and hit.Instance) and hit.Instance.Color or Color3.fromRGB(115, 180, 245)
 
 				elseif currentMode == "Minecraft" then
-					local u = ((c / cols) * 2 - 1) * 0.85
-					local v = ((r / rows) * 2 - 1) * 0.55
+					-- Wider FOV (1.15 horizontal, 0.75 vertical) so blocks & tree look bigger
+					local u = (((c - 0.5) / cols) * 2 - 1) * 1.15
+					local v = (((r - 0.5) / rows) * 2 - 1) * 0.75
 					local rdx = fwdX + rightX * u
 					local rdy = fwdY + v
 					local rdz = fwdZ + rightZ * u
@@ -651,22 +708,22 @@ local function createHighFpsScreen(tool, endpoint)
 					else
 						colOut = Color3.fromRGB(120, 185, 250)
 					end
-					if math.abs(c - 80) <= 1 and math.abs(r - 45) <= 1 then colOut = WHITE end
+					if math.abs(c - 24) <= 0 and math.abs(r - 14) <= 0 then colOut = WHITE end
 
 				elseif currentMode == "Flamingo" then
-					if r <= 8 then
-						colOut = (c <= ((t * 15) % cols)) and Color3.fromRGB(230, 30, 30) or Color3.fromRGB(60, 60, 65)
+					if r <= 3 then
+						colOut = (c <= ((t * 6) % cols)) and Color3.fromRGB(230, 30, 30) or Color3.fromRGB(60, 60, 65)
 					else
-						local nx = ((c / cols) * 2 - 1) - math.sin(t * 25) * 0.06
-						local ny = (((r - 8) / (rows - 8)) * 2 - 1) - math.cos(t * 20) * 0.05
-						if math.abs(nx) < 0.26 and ny > 0.05 and ny < 0.65 then
+						local nx = ((c / cols) * 2 - 1) - math.sin(t * 20) * 0.06
+						local ny = (((r - 3) / (rows - 3)) * 2 - 1) - math.cos(t * 16) * 0.05
+						if math.abs(nx) < 0.28 and ny > 0.05 and ny < 0.65 then
 							colOut = Color3.fromRGB(245, 205, 48)
-							if math.abs(nx) < 0.13 and ny > 0.12 and ny < 0.34 and (math.floor(t * 8) % 2 == 0) then
+							if math.abs(nx) < 0.14 and ny > 0.12 and ny < 0.34 and (math.floor(t * 8) % 2 == 0) then
 								colOut = Color3.fromRGB(185, 25, 25)
-							elseif math.abs(math.abs(nx) - 0.1) < 0.035 and math.abs(ny - 0.46) < 0.045 then
+							elseif math.abs(math.abs(nx) - 0.1) < 0.04 and math.abs(ny - 0.46) < 0.05 then
 								colOut = BLACK
 							end
-						elseif math.abs(nx) < 0.42 and ny <= 0.05 and ny > -0.75 then
+						elseif math.abs(nx) < 0.44 and ny <= 0.05 and ny > -0.75 then
 							colOut = Color3.fromRGB(215, 40, 40)
 						else
 							colOut = Color3.fromRGB(130, 195, 255)
@@ -675,12 +732,12 @@ local function createHighFpsScreen(tool, endpoint)
 
 				elseif currentMode == "Notepad" then
 					colOut = Color3.fromRGB(245, 247, 252)
-					local lineIdx = math.floor((rows - r) / 16)
-					local fontRow = math.floor(((rows - r) % 16) / 2) + 1
-					local charSlot = math.floor((c - 6) / 12)
-					local charCol = math.floor(((c - 6) % 12) / 2) + 1
-					local strIdx = lineIdx * 12 + charSlot + 1
-					if fontRow <= 7 and charCol <= 5 and charSlot >= 0 and charSlot < 12 and strIdx <= #notepadText then
+					local lineIdx = math.floor((rows - r) / 8)
+					local fontRow = ((rows - r) % 8) + 1
+					local charSlot = math.floor((c - 2) / 6)
+					local charCol = ((c - 2) % 6) + 1
+					local strIdx = lineIdx * 7 + charSlot + 1
+					if fontRow <= 7 and charCol <= 5 and charSlot >= 0 and charSlot < 7 and strIdx <= #notepadText then
 						local glyph = font5x7[string.sub(notepadText, strIdx, strIdx)] or font5x7[" "]
 						if string.sub(glyph[fontRow], charCol, charCol) == "1" then colOut = Color3.fromRGB(20, 25, 40) end
 					end
@@ -695,31 +752,53 @@ local function createHighFpsScreen(tool, endpoint)
 					colOut = Color3.fromHSV(((c / cols) + (r / rows) * 0.5 - t * 0.3) % 1, 0.85, 1)
 
 				elseif currentMode == "OceanWave" then
-					local wh = 45 + math.sin(c * 0.06 - t * 4) * 18
+					local wh = 14 + math.sin(c * 0.18 - t * 4) * 5.5
 					colOut = (r <= wh) and Color3.fromRGB(20, 105, 195) or Color3.fromRGB(12, 22, 45)
 
 				elseif currentMode == "Plasma" then
-					local v = math.sin(c * 0.05 + t * 3) + math.sin(r * 0.08 + t * 2.5)
+					local v = math.sin(c * 0.15 + t * 3) + math.sin(r * 0.22 + t * 2.5)
 					colOut = Color3.fromHSV(((v + 2) / 4) % 1, 0.9, 0.95)
 
 				elseif currentMode == "Matrix" then
-					local drop = rows - ((t * 45 + c * 13) % (rows + 20))
-					colOut = (r >= drop and r < drop + 8) and Color3.fromRGB(40, 240, 90) or Color3.fromRGB(5, 18, 8)
+					local drop = rows - ((t * 14 + c * 7) % (rows + 8))
+					colOut = (r >= drop and r < drop + 3) and Color3.fromRGB(40, 240, 90) or Color3.fromRGB(5, 18, 8)
 
 				elseif currentMode == "Fire" then
-					local heat = math.clamp(1.1 - (r / rows) + math.sin(c * 0.15 + t * 14) * 0.18, 0, 1)
+					local heat = math.clamp(1.1 - (r / rows) + math.sin(c * 0.4 + t * 14) * 0.18, 0, 1)
 					colOut = Color3.fromHSV(heat * 0.13, 0.95, heat)
 
 				elseif currentMode == "Starfield" then
-					local sx = (c + math.floor(t * (6 + (r % 8)))) % cols
-					colOut = ((sx * 19 + r * 37) % 97 == 0) and WHITE or Color3.fromRGB(8, 10, 18)
+					local sx = (c + math.floor(t * (3 + (r % 4)))) % cols
+					colOut = ((sx * 19 + r * 37) % 61 == 0) and WHITE or Color3.fromRGB(8, 10, 18)
 				end
 
-				pixelFrames[r][c].BackgroundColor3 = colOut
-				pixelFrames[r][c + 1].BackgroundColor3 = colOut
-				pixelFrames[r + 1][c].BackgroundColor3 = colOut
-				pixelFrames[r + 1][c + 1].BackgroundColor3 = colOut
+				local qr = math.floor(colOut.R * 15 + 0.5) * 17
+				local qg = math.floor(colOut.G * 15 + 0.5) * 17
+				local qb = math.floor(colOut.B * 15 + 0.5) * 17
+				local diff = math.abs(qr - entry.lastR) + math.abs(qg - entry.lastG) + math.abs(qb - entry.lastB)
+				if diff > 0 then
+					table.insert(candidates, { entry = entry, r = qr, g = qg, b = qb, diff = diff })
+				end
 			end
+		end
+
+		if #candidates > 0 then
+			if #candidates > MAX_PIXELS_PER_TICK then
+				table.sort(candidates, function(a, b) return a.diff > b.diff end)
+			end
+			local sendCount = math.min(#candidates, MAX_PIXELS_PER_TICK)
+			local colorBatch = {}
+			for i = 1, sendCount do
+				local item = candidates[i]
+				item.entry.lastR, item.entry.lastG, item.entry.lastB = item.r, item.g, item.b
+				table.insert(colorBatch, { Part = item.entry.part, Color = Color3.fromRGB(item.r, item.g, item.b), UnionColoring = true })
+			end
+
+			isSending = true
+			task.spawn(function()
+				pcall(function() activeEndpoint:InvokeServer("SyncColor", colorBatch) end)
+				isSending = false
+			end)
 		end
 	end)
 end
@@ -727,15 +806,15 @@ end
 checkButton.MouseButton1Click:Connect(function()
 	local tool, endpoint = findBuildingTool()
 	if tool then
-		checkButton.Text = "Building 160x90..."
-		checkButton.BackgroundColor3 = Color3.fromRGB(45, 160, 75)
-		task.spawn(function() createHighFpsScreen(tool, endpoint) end)
-	else
-		isActivated, controlPanel.Visible = false, false
-		checkButton.Text = "No SyncAPI Tool Found"
-		checkButton.BackgroundColor3 = Color3.fromRGB(170, 50, 50)
-	end
-	task.wait(2)
-	checkButton.Text = "Check Inventory"
-	checkButton.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+checkButton.Text = "Building Server Screen..."
+checkButton.BackgroundColor3 = Color3.fromRGB(45, 160, 75)
+task.spawn(function() createServerPixelScreen(tool, endpoint) end)
+else
+isActivated, controlPanel.Visible = false, false
+checkButton.Text = "No SyncAPI Tool Found"
+checkButton.BackgroundColor3 = Color3.fromRGB(170, 50, 50)
+end
+task.wait(2)
+checkButton.Text = "Check Inventory"
+checkButton.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
 end)
