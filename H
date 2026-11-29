@@ -68,8 +68,6 @@ hideGuiBtn.Text = "Hide UI"
 hideGuiBtn.Parent = mainBar
 Instance.new("UICorner", hideGuiBtn).CornerRadius = UDim.new(0, 8)
 makeDraggable(checkButton, mainBar)
-
--- Screen Resolution & Stud Size Setup Popup (Opens when Check Inventory finds BTools)
 local setupModal = Instance.new("Frame")
 setupModal.Size = UDim2.new(0, 330, 0, 255)
 setupModal.Position = UDim2.new(0.5, -165, 0.5, -135)
@@ -169,21 +167,20 @@ local boxCols = makeInputBox("Cols", "36", UDim2.new(0, 10, 0, 164), UDim2.new(0
 local boxRows = makeInputBox("Rows", "20", UDim2.new(0, 117, 0, 164), UDim2.new(0, 95, 0, 32))
 local boxStud = makeInputBox("Studs", "0.3", UDim2.new(0, 224, 0, 164), UDim2.new(0, 96, 0, 32))
 local btnCustomBuild = makeSetupBtn("Build Custom Screen", UDim2.new(0, 10, 0, 204), UDim2.new(1, -20, 0, 38), Color3.fromRGB(125, 75, 185))
-
--- Main Control Panel
 local controlPanel = Instance.new("Frame")
 controlPanel.Size = UDim2.new(0, 340, 0, 238)
 controlPanel.Position = UDim2.new(0.5, -170, 1, -376)
 controlPanel.BackgroundColor3 = Color3.fromRGB(25, 25, 32)
 controlPanel.BorderSizePixel = 0
 controlPanel.Visible = false
-local presetButtons = {
-	["Capture"] = btnCapture, ["RainbowWave"] = btnRainbowWave, ["OceanWave"] = btnOceanWave,
-	["Plasma"] = btnPlasma, ["Matrix"] = btnMatrix, ["BadApple"] = btnBadApple,
-	["Fire"] = btnFire, ["Starfield"] = btnStarfield, ["Flamingo"] = btnFlamingo,
-	["Notepad"] = btnNotepad, ["Minecraft"] = btnMinecraft,
-}
+controlPanel.Parent = screenGui
+Instance.new("UICorner", controlPanel).CornerRadius = UDim.new(0, 10)
 
+local panelTitle = Instance.new("TextLabel")
+panelTitle.Size = UDim2.new(1, 0, 0, 26)
+panelTitle.BackgroundTransparency = 1
+panelTitle.Text = "Server Screen Controls (Drag)"
+panelTitle.TextColor3 = Color3.fromRGB(220, 225, 240)
 panelTitle.Font = Enum.Font.SourceSansBold
 panelTitle.TextSize = 16
 panelTitle.Parent = controlPanel
@@ -219,6 +216,10 @@ local btnTogglePlay = createPanelButton("Stop / Pause", UDim2.new(0, 320, 0, 34)
 local presetButtons = {
 	["Capture"] = btnCapture, ["RainbowWave"] = btnRainbowWave, ["OceanWave"] = btnOceanWave,
 	["Plasma"] = btnPlasma, ["Matrix"] = btnMatrix, ["BadApple"] = btnBadApple,
+	["Fire"] = btnFire, ["Starfield"] = btnStarfield, ["Flamingo"] = btnFlamingo,
+	["Notepad"] = btnNotepad, ["Minecraft"] = btnMinecraft,
+}
+
 local mcActionFrame = Instance.new("Frame")
 mcActionFrame.Size = UDim2.new(0, 145, 0, 210)
 mcActionFrame.Position = UDim2.new(1, -235, 1, -295)
@@ -281,7 +282,6 @@ for i, slot in ipairs(mcSlots) do
 		for idx, b in ipairs(slotButtons) do b.BorderSizePixel = (idx == i) and 3 or 0 end
 	end)
 end
-
 local isActivated, isPaused, isUiHidden = false, false, false
 local currentMode = "Capture"
 local renderConnection = nil
@@ -467,6 +467,17 @@ btnLookUp.InputBegan:Connect(function() lookingUp = true end)
 btnLookUp.InputEnded:Connect(function() lookingUp = false end)
 btnLookDown.InputBegan:Connect(function() lookingDown = true end)
 btnLookDown.InputEnded:Connect(function() lookingDown = false end)
+
+UserInputService.InputBegan:Connect(function(input, gp)
+	if gp or currentMode ~= "Minecraft" then return end
+	if input.KeyCode == Enum.KeyCode.Space and mcCam.grounded then mcCam.vy = 7.2; mcCam.grounded = false end
+	if input.KeyCode == Enum.KeyCode.Up then lookingUp = true end
+	if input.KeyCode == Enum.KeyCode.Down then lookingDown = true end
+end)
+UserInputService.InputEnded:Connect(function(input)
+	if input.KeyCode == Enum.KeyCode.Up then lookingUp = false end
+	if input.KeyCode == Enum.KeyCode.Down then lookingDown = false end
+end)
 hideGuiBtn.MouseButton1Click:Connect(function()
 	isUiHidden = not isUiHidden
 	if isUiHidden then
@@ -562,7 +573,6 @@ player.CharacterAdded:Connect(function(newChar)
 	end
 end)
 
--- Benchmarks server SyncAPI speed & chooses best non-potato resolution
 local function benchmarkAndAutoSelect(tool, endpoint)
 	local character = player.Character or player.CharacterAdded:Wait()
 	local hum = character:FindFirstChildOfClass("Humanoid")
@@ -579,7 +589,6 @@ local function benchmarkAndAutoSelect(tool, endpoint)
 	end
 	local ms = math.floor((os.clock() - tStart) * 1000)
 
-	-- Never drops below 24x14 (no potato screens!)
 	if ms < 190 then
 		return 44, 25, 0.25, ms
 	elseif ms < 360 then
@@ -653,7 +662,7 @@ local function buildCustomServerScreen(cols, rows, pixelSize)
 					table.insert(gridMap, {
 						part = part, row = info.row, col = info.col,
 						u = info.u, v = info.v,
-						cframe = info.cframe, lastKey = ""
+						cframe = info.cframe, lastR = -1, lastG = -1, lastB = -1
 					})
 				end
 				doneInWave += 1
@@ -709,6 +718,7 @@ local function buildCustomServerScreen(cols, rows, pixelSize)
 	local rayParams = RaycastParams.new()
 	rayParams.FilterType = Enum.RaycastFilterType.Exclude
 	local lastUpdate, inFlight = 0, 0
+	local MAX_UPDATES_PER_TICK = 140
 
 	renderConnection = RunService.Heartbeat:Connect(function(dt)
 		if currentMode == "Minecraft" and not isPaused then
@@ -740,12 +750,12 @@ local function buildCustomServerScreen(cols, rows, pixelSize)
 			if mcCam.y <= groundY then mcCam.y = groundY; mcCam.vy = 0; mcCam.grounded = true end
 		end
 
-		if isPaused or inFlight > 2 or not activeEndpoint or (os.clock() - lastUpdate < 0.05) then return end
+		if isPaused or inFlight > 1 or not activeEndpoint or (os.clock() - lastUpdate < 0.05) then return end
 		lastUpdate = os.clock()
 
 		local t = os.clock()
 		local vp = camera.ViewportSize
-		local colorBatch = {}
+		local candidates = {}
 		local ignoreList = { player.Character }
 		for _, p in ipairs(createdParts) do table.insert(ignoreList, p) end
 		rayParams.FilterDescendantsInstances = ignoreList
@@ -836,33 +846,42 @@ local function buildCustomServerScreen(cols, rows, pixelSize)
 					colOut = ((sx * 19 + r * 37) % 47 == 0) and WHITE or Color3.fromRGB(8, 10, 18)
 				end
 
-				local qr = math.floor(colOut.R * 7 + 0.5) * 36
-				local qg = math.floor(colOut.G * 7 + 0.5) * 36
-				local qb = math.floor(colOut.B * 7 + 0.5) * 36
-				local key = qr .. "_" .. qg .. "_" .. qb
+				local qr = math.floor(colOut.R * 8 + 0.5) * 32
+				local qg = math.floor(colOut.G * 8 + 0.5) * 32
+				local qb = math.floor(colOut.B * 8 + 0.5) * 32
+				local diff = math.abs(qr - entry.lastR) + math.abs(qg - entry.lastG) + math.abs(qb - entry.lastB)
 
-				if key ~= entry.lastKey then
-					entry.lastKey = key
-					table.insert(colorBatch, { Part = entry.part, Color = Color3.fromRGB(math.min(255, qr), math.min(255, qg), math.min(255, qb)), UnionColoring = true })
+				if diff > 0 then
+					table.insert(candidates, { entry = entry, r = qr, g = qg, b = qb, diff = diff })
 				end
 			end
 		end
 
-		if #colorBatch > 0 then
+		if #candidates > 0 then
+			if #candidates > MAX_UPDATES_PER_TICK then
+				table.sort(candidates, function(a, b) return a.diff > b.diff end)
+			end
+			local sendCount = math.min(#candidates, MAX_UPDATES_PER_TICK)
+			local colorBatch = {}
+			for i = 1, sendCount do
+				local item = candidates[i]
+				item.entry.lastR, item.entry.lastG, item.entry.lastB = item.r, item.g, item.b
+				table.insert(colorBatch, {
+					Part = item.entry.part,
+					Color = Color3.fromRGB(math.min(255, item.r), math.min(255, item.g), math.min(255, item.b)),
+					UnionColoring = true
+				})
+			end
+
 			inFlight += 1
 			task.spawn(function()
-				for i = 1, #colorBatch, 350 do
-					local sub = {}
-					for j = i, math.min(i + 349, #colorBatch) do table.insert(sub, colorBatch[j]) end
-					pcall(function() activeEndpoint:InvokeServer("SyncColor", sub) end)
-				end
+				pcall(function() activeEndpoint:InvokeServer("SyncColor", colorBatch) end)
 				inFlight = math.max(0, inFlight - 1)
 			end)
 		end
 	end)
 end
 
--- Setup Modal Button Actions
 btnAutoBuild.MouseButton1Click:Connect(function()
 	local c = tonumber(boxCols.Text) or 32
 	local r = tonumber(boxRows.Text) or 18
@@ -873,41 +892,34 @@ end)
 btnPresetLow.MouseButton1Click:Connect(function() task.spawn(function() buildCustomServerScreen(24, 14, 0.45) end) end)
 btnPresetMed.MouseButton1Click:Connect(function() task.spawn(function() buildCustomServerScreen(32, 18, 0.35) end) end)
 btnPresetHd.MouseButton1Click:Connect(function() task.spawn(function() buildCustomServerScreen(48, 27, 0.25) end) end)
-
 btnCustomBuild.MouseButton1Click:Connect(function()
-36), 16, 80)
+local c = math.clamp(math.floor(tonumber(boxCols.Text) or 36), 16, 80)
 local r = math.clamp(math.floor(tonumber(boxRows.Text) or 20), 10, 50)
 local s = math.clamp(tonumber(boxStud.Text) or 0.3, 0.05, 3.0)
-btnCustomBuild.MouseButton1Click:Connect(function()
-	local c = math.clamp(math.floor(tonumber(boxCols.Text) or 36), 16, 80)
-	local r = math.clamp(math.floor(tonumber(boxRows.Text) or 20), 10, 50)
-	local s = math.clamp(tonumber(boxStud.Text) or 0.3, 0.05, 3.0)
-	task.spawn(function() buildCustomServerScreen(c, r, s) end)
+task.spawn(function() buildCustomServerScreen(c, r, s) end)
 end)
-
 checkButton.MouseButton1Click:Connect(function()
-	local tool, endpoint = findBuildingTool()
-	if tool then
-		checkButton.Text = "Testing Lag..."
-		checkButton.BackgroundColor3 = Color3.fromRGB(45, 160, 75)
-		setupModal.Visible = true
-		pingLabel.Text = "Testing server SyncAPI speed..."
-		task.spawn(function()
-			local autoC, autoR, autoS, ms = benchmarkAndAutoSelect(tool, endpoint)
-			boxCols.Text = tostring(autoC)
-			boxRows.Text = tostring(autoR)
-			boxStud.Text = tostring(autoS)
-			pingLabel.Text = "Ping: " .. ms .. "ms -> Recommended: " .. autoC .. "x" .. autoR .. " (" .. autoS .. " stud)"
-			btnAutoBuild.Text = "Build Auto (" .. autoC .. "x" .. autoR .. " @ " .. autoS .. " stud)"
-			checkButton.Text = "Check Inventory"
-			checkButton.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
-		end)
-	else
-		isActivated, controlPanel.Visible, setupModal.Visible = false, false, false
-		checkButton.Text = "No SyncAPI Tool Found"
-		checkButton.BackgroundColor3 = Color3.fromRGB(170, 50, 50)
-		task.wait(2)
-		checkButton.Text = "Check Inventory"
-		checkButton.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
-	end
+local tool, endpoint = findBuildingTool()
+if tool then
+checkButton.Text = "Testing Lag..."
+checkButton.BackgroundColor3 = Color3.fromRGB(45, 160, 75)
+setupModal.Visible = true
+pingLabel.Text = "Testing server SyncAPI speed..."
+task.spawn(function()
+local autoC, autoR, autoS, ms = benchmarkAndAutoSelect(tool, endpoint)
+boxCols.Text = tostring(autoC)
+boxRows.Text = tostring(autoR)
+boxStud.Text = tostring(autoS)
+pingLabel.Text = "Ping: " .. ms .. "ms -> Recommended: " .. autoC .. "x" .. autoR .. " (" .. autoS .. " stud)"btnAutoBuild.Text = "Build Auto (" .. autoC .. "x" .. autoR .. " @ " .. autoS .. " stud)"
+checkButton.Text = "Check Inventory"
+checkButton.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+end)
+else
+isActivated, controlPanel.Visible, setupModal.Visible = false, false, false
+checkButton.Text = "No SyncAPI Tool Found"
+checkButton.BackgroundColor3 = Color3.fromRGB(170, 50, 50)
+task.wait(2)
+checkButton.Text = "Check Inventory"
+checkButton.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+end
 end)
