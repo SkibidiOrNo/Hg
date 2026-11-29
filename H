@@ -1,5 +1,6 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
@@ -14,25 +15,74 @@ screenGui.ResetOnSpawn = false
 screenGui.IgnoreGuiInset = true
 screenGui.Parent = playerGui
 
+local function makeDraggable(dragHandle, targetFrame)
+	local dragging, dragInput, dragStart, startPos
+	dragHandle.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			dragStart = input.Position
+			startPos = targetFrame.Position
+			input.Changed:Connect(function()
+				if input.UserInputState == Enum.UserInputState.End then dragging = false end
+			end)
+		end
+	end)
+	dragHandle.InputChanged:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+			dragInput = input
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		if input == dragInput and dragging then
+			local delta = input.Position - dragStart
+			targetFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+		end
+	end)
+end
+
+local mainBar = Instance.new("Frame")
+mainBar.Name = "MainControlBar"
+mainBar.Size = UDim2.new(0, 260, 0, 44)
+mainBar.Position = UDim2.new(0.5, -130, 1, -130)
+mainBar.BackgroundTransparency = 1
+mainBar.Parent = screenGui
+
 local checkButton = Instance.new("TextButton")
 checkButton.Name = "CheckInventoryButton"
-checkButton.Size = UDim2.new(0, 190, 0, 44)
-checkButton.Position = UDim2.new(0.5, -95, 1, -130)
+checkButton.Size = UDim2.new(0, 185, 0, 44)
+checkButton.Position = UDim2.new(0, 0, 0, 0)
 checkButton.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
 checkButton.TextColor3 = Color3.fromRGB(255, 255, 255)
 checkButton.Font = Enum.Font.SourceSansBold
-checkButton.TextSize = 20
+checkButton.TextSize = 19
 checkButton.Text = "Check Inventory"
-checkButton.Parent = screenGui
+checkButton.Parent = mainBar
 
 local checkCorner = Instance.new("UICorner")
 checkCorner.CornerRadius = UDim.new(0, 8)
 checkCorner.Parent = checkButton
 
+local hideGuiBtn = Instance.new("TextButton")
+hideGuiBtn.Name = "HideGuiButton"
+hideGuiBtn.Size = UDim2.new(0, 68, 0, 44)
+hideGuiBtn.Position = UDim2.new(0, 192, 0, 0)
+hideGuiBtn.BackgroundColor3 = Color3.fromRGB(55, 55, 70)
+hideGuiBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+hideGuiBtn.Font = Enum.Font.SourceSansBold
+hideGuiBtn.TextSize = 15
+hideGuiBtn.Text = "Hide UI"
+hideGuiBtn.Parent = mainBar
+
+local hideCorner = Instance.new("UICorner")
+hideCorner.CornerRadius = UDim.new(0, 8)
+hideCorner.Parent = hideGuiBtn
+
+makeDraggable(checkButton, mainBar)
+
 local controlPanel = Instance.new("Frame")
 controlPanel.Name = "ScreenControlPanel"
-controlPanel.Size = UDim2.new(0, 340, 0, 122)
-controlPanel.Position = UDim2.new(0.5, -170, 1, -260)
+controlPanel.Size = UDim2.new(0, 340, 0, 162)
+controlPanel.Position = UDim2.new(0.5, -170, 1, -300)
 controlPanel.BackgroundColor3 = Color3.fromRGB(25, 25, 32)
 controlPanel.BorderSizePixel = 0
 controlPanel.Visible = false
@@ -45,11 +95,13 @@ panelCorner.Parent = controlPanel
 local panelTitle = Instance.new("TextLabel")
 panelTitle.Size = UDim2.new(1, 0, 0, 26)
 panelTitle.BackgroundTransparency = 1
-panelTitle.Text = "Screen Modes & Controls"
+panelTitle.Text = "Screen Modes & Controls (Drag)"
 panelTitle.TextColor3 = Color3.fromRGB(220, 225, 240)
 panelTitle.Font = Enum.Font.SourceSansBold
-panelTitle.TextSize = 17
+panelTitle.TextSize = 16
 panelTitle.Parent = controlPanel
+
+makeDraggable(panelTitle, controlPanel)
 
 local function createPanelButton(text, size, pos, bgColor)
 	local btn = Instance.new("TextButton")
@@ -58,7 +110,7 @@ local function createPanelButton(text, size, pos, bgColor)
 	btn.BackgroundColor3 = bgColor
 	btn.TextColor3 = Color3.fromRGB(255, 255, 255)
 	btn.Font = Enum.Font.SourceSansBold
-	btn.TextSize = 15
+	btn.TextSize = 14
 	btn.Text = text
 	btn.Parent = controlPanel
 	local corner = Instance.new("UICorner")
@@ -67,12 +119,30 @@ local function createPanelButton(text, size, pos, bgColor)
 	return btn
 end
 
-local btnCapture = createPanelButton("Screen Capture", UDim2.new(0, 102, 0, 36), UDim2.new(0, 10, 0, 30), Color3.fromRGB(50, 120, 200))
-local btnRainbowWave = createPanelButton("Rainbow Wave", UDim2.new(0, 102, 0, 36), UDim2.new(0, 119, 0, 30), Color3.fromRGB(45, 45, 60))
-local btnOceanWave = createPanelButton("Ocean Waves", UDim2.new(0, 102, 0, 36), UDim2.new(0, 228, 0, 30), Color3.fromRGB(45, 45, 60))
-local btnPlasma = createPanelButton("Plasma", UDim2.new(0, 102, 0, 36), UDim2.new(0, 10, 0, 74), Color3.fromRGB(45, 45, 60))
-local btnMatrix = createPanelButton("Matrix Rain", UDim2.new(0, 102, 0, 36), UDim2.new(0, 119, 0, 74), Color3.fromRGB(45, 45, 60))
-local btnTogglePlay = createPanelButton("Stop / Pause", UDim2.new(0, 102, 0, 36), UDim2.new(0, 228, 0, 74), Color3.fromRGB(185, 55, 55))
+local btnCapture = createPanelButton("Screen Capture", UDim2.new(0, 102, 0, 34), UDim2.new(0, 10, 0, 30), Color3.fromRGB(50, 120, 200))
+local btnRainbowWave = createPanelButton("Rainbow Wave", UDim2.new(0, 102, 0, 34), UDim2.new(0, 119, 0, 30), Color3.fromRGB(45, 45, 60))
+local btnOceanWave = createPanelButton("Ocean Waves", UDim2.new(0, 102, 0, 34), UDim2.new(0, 228, 0, 30), Color3.fromRGB(45, 45, 60))
+local btnPlasma = createPanelButton("Plasma", UDim2.new(0, 102, 0, 34), UDim2.new(0, 10, 0, 70), Color3.fromRGB(45, 45, 60))
+local btnMatrix = createPanelButton("Matrix Rain", UDim2.new(0, 102, 0, 34), UDim2.new(0, 119, 0, 70), Color3.fromRGB(45, 45, 60))
+local btnTogglePlay = createPanelButton("Stop / Pause", UDim2.new(0, 102, 0, 34), UDim2.new(0, 228, 0, 70), Color3.fromRGB(185, 55, 55))
+
+-- Website URL Input & Load Button
+local urlBox = Instance.new("TextBox")
+urlBox.Size = UDim2.new(0, 211, 0, 34)
+urlBox.Position = UDim2.new(0, 10, 0, 112)
+urlBox.BackgroundColor3 = Color3.fromRGB(18, 18, 24)
+urlBox.TextColor3 = Color3.fromRGB(235, 240, 255)
+urlBox.PlaceholderText = "https://example.com"
+urlBox.Text = "https://example.com"
+urlBox.Font = Enum.Font.SourceSans
+urlBox.TextSize = 14
+urlBox.ClearTextOnFocus = false
+urlBox.Parent = controlPanel
+local urlCorner = Instance.new("UICorner")
+urlCorner.CornerRadius = UDim.new(0, 6)
+urlCorner.Parent = urlBox
+
+local btnWebsite = createPanelButton("Website View", UDim2.new(0, 102, 0, 34), UDim2.new(0, 228, 0, 112), Color3.fromRGB(45, 45, 60))
 
 local presetButtons = {
 	["Capture"] = btnCapture,
@@ -80,14 +150,29 @@ local presetButtons = {
 	["OceanWave"] = btnOceanWave,
 	["Plasma"] = btnPlasma,
 	["Matrix"] = btnMatrix,
+	["Website"] = btnWebsite,
 }
 
-local isActivated = false
-local isPaused = false
+local isActivated, isPaused, isUiHidden = false, false, false
 local currentMode = "Capture"
 local renderConnection = nil
-local createdParts = {}
-local gridMap = {}
+local createdParts, gridMap = {}, {}
+local webTitleText = "EXAMPLE DOMAIN - NO DATA LOADED"
+
+hideGuiBtn.MouseButton1Click:Connect(function()
+	isUiHidden = not isUiHidden
+	if isUiHidden then
+		hideGuiBtn.Text = "Show UI"
+		hideGuiBtn.BackgroundColor3 = Color3.fromRGB(50, 120, 200)
+		checkButton.Visible = false
+		controlPanel.Visible = false
+	else
+		hideGuiBtn.Text = "Hide UI"
+		hideGuiBtn.BackgroundColor3 = Color3.fromRGB(55, 55, 70)
+		checkButton.Visible = true
+		if isActivated then controlPanel.Visible = true end
+	end
+end)
 
 local function setMode(newMode)
 	currentMode = newMode
@@ -104,17 +189,37 @@ btnMatrix.MouseButton1Click:Connect(function() setMode("Matrix") end)
 
 btnTogglePlay.MouseButton1Click:Connect(function()
 	isPaused = not isPaused
-	if isPaused then
-		btnTogglePlay.Text = "Reactivate"
-		btnTogglePlay.BackgroundColor3 = Color3.fromRGB(45, 160, 75)
-	else
-		btnTogglePlay.Text = "Stop / Pause"
-		btnTogglePlay.BackgroundColor3 = Color3.fromRGB(185, 55, 55)
+	btnTogglePlay.Text = isPaused and "Reactivate" or "Stop / Pause"
+	btnTogglePlay.BackgroundColor3 = isPaused and Color3.fromRGB(45, 160, 75) or Color3.fromRGB(185, 55, 55)
+end)
+-- Fetch real website text when Website View is clicked
+btnWebsite.MouseButton1Click:Connect(function()
+	setMode("Website")
+	local targetUrl = urlBox.Text
+	if targetUrl == "" then return end
+	if not string.find(targetUrl, "^https?://") then
+		targetUrl = "https://" .. targetUrl
 	end
+	webTitleText = "LOADING " .. string.upper(targetUrl) .. "..."
+	task.spawn(function()
+		local ok, body = pcall(function()
+			return game:HttpGet(targetUrl)
+		end)
+		if ok and type(body) == "string" and #body > 0 then
+			local title = string.match(body, "<title>(.-)</title>") or ""
+			local stripped = string.gsub(body, "<[^>]+>", " ")
+			stripped = string.gsub(stripped, "%s+", " ")
+			local combined = (title ~= "" and (title .. "  |  ") or "") .. string.sub(stripped, 1, 140)
+			webTitleText = string.upper(combined)
+		else
+			webTitleText = "SITE BLOCKED OR HTTP DISABLED: " .. string.upper(targetUrl)
+		end
+	end)
 end)
 
 local targetKeywords = { "f3x", "btools", "fork", "fork3x", "forkf3x", "building tools" }
 
+-- Accesses F3X/Fork3X directly in Backpack OR Character WITHOUT equipping it
 local function findBuildingToolAndEndpoint()
 	local containers = { player:FindFirstChild("Backpack"), player.Character }
 	for _, container in ipairs(containers) do
@@ -142,7 +247,7 @@ task.spawn(function()
 		local tool, endpoint = findBuildingToolAndEndpoint()
 		if not tool or not endpoint then
 			if controlPanel.Visible then controlPanel.Visible = false end
-		elseif isActivated and not controlPanel.Visible then
+		elseif isActivated and not isUiHidden and not controlPanel.Visible then
 			controlPanel.Visible = true
 		end
 	end
@@ -155,91 +260,145 @@ local function createF3XScreen(tool, endpoint)
 	end
 
 	if #createdParts > 0 then
-		pcall(function() endpoint:InvokeServer("Remove", createdParts) end)
+		for i = 1, #createdParts, 250 do
+			local chunk = {}
+			for j = i, math.min(i + 249, #createdParts) do table.insert(chunk, createdParts[j]) end
+			pcall(function() endpoint:InvokeServer("Remove", chunk) end)
+		end
 		createdParts = {}
 	end
 	gridMap = {}
 
+	-- Notice: NO EquipTool call! Works straight from your Backpack!
 	local character = player.Character or player.CharacterAdded:Wait()
-	local humanoid = character:FindFirstChildOfClass("Humanoid")
-	if tool.Parent == player.Backpack and humanoid then
-		humanoid:EquipTool(tool)
-		task.wait(0.1)
-	end
-
 	local rootPart = character:WaitForChild("HumanoidRootPart")
 
-	-- High-density 16:9 widescreen grid (24 x 14 = 336 small square pixels, zero spacing)
-	local cols = 24
-	local rows = 14
-	local pixelSize = 0.85 -- Exact square width & height with zero gap between rows/cols
-	local pixelDepth = 0.4
-	local totalBlocks = cols * rows
+	-- Crisp 40 x 24 = 960 blocks at 0.35 x 0.35 x 0.35 studs (reliable & zero dropped blocks)
+	local cols = 40
+	local rows = 24
+	local pixelSize = 0.35
+	local screenOrigin = rootPart.CFrame * CFrame.new(0, 1.5, -16)
 
-	local screenOrigin = rootPart.CFrame * CFrame.new(0, 1.5, -18)
-	local completedCount = 0
-
-	-- Spawn above ground so parts don't collide while being created
+	local coords = {}
 	for r = 1, rows do
 		for c = 1, cols do
-			task.spawn(function()
-				local xOffset = (c - (cols / 2) - 0.5) * pixelSize
-				local yOffset = (r - 0.5) * pixelSize
-				local targetCFrame = screenOrigin * CFrame.new(xOffset, yOffset, 0)
-				local spawnCFrame = targetCFrame * CFrame.new(0, 40, 0)
-
-				local ok, newPart = pcall(function()
-					return endpoint:InvokeServer("CreatePart", "Normal", spawnCFrame, workspace)
-				end)
-
-				if ok and newPart then
-					table.insert(createdParts, newPart)
-					table.insert(gridMap, {
-						part = newPart,
-						row = r,
-						col = c,
-						targetCFrame = targetCFrame,
-						lastColor = Color3.new(-1, -1, -1)
-					})
-				end
-				completedCount += 1
-			end)
+			local xOffset = (c - (cols / 2) - 0.5) * pixelSize
+			local yOffset = (r - 0.5) * pixelSize
+			local zJitter = ((r + c) % 2 == 0) and 0.002 or 0
+			table.insert(coords, {
+				row = r,
+				col = c,
+				cframe = screenOrigin * CFrame.new(xOffset, yOffset, zJitter)
+			})
 		end
 	end
 
-	local startTime = os.clock()
-	while completedCount < totalBlocks and (os.clock() - startTime < 5) do
-		task.wait()
+	-- Spawn in steady, rate-limit-safe waves of 50 blocks with automatic retry
+	local waveSize = 50
+	for startIdx = 1, #coords, waveSize do
+		local endIdx = math.min(startIdx + waveSize - 1, #coords)
+		local doneInWave = 0
+		local targetInWave = endIdx - startIdx + 1
+
+		for i = startIdx, endIdx do
+			local info = coords[i]
+			task.spawn(function()
+				local spawnPos = info.cframe * CFrame.new(0, 50, 0)
+				local ok, part = pcall(function()
+					return endpoint:InvokeServer("CreatePart", "Normal", spawnPos, workspace)
+				end)
+				if not ok or not part then
+					task.wait(0.15)
+					ok, part = pcall(function()
+						return endpoint:InvokeServer("CreatePart", "Normal", spawnPos, workspace)
+					end)
+				end
+				if ok and part then
+					table.insert(createdParts, part)
+					table.insert(gridMap, {
+						part = part,
+						row = info.row,
+						col = info.col,
+						cframe = info.cframe,
+						lastColor = Color3.new(-1, -1, -1)
+					})
+				end
+				doneInWave += 1
+			end)
+		end
+
+		local t0 = os.clock()
+		while doneInWave < targetInWave and (os.clock() - t0 < 3) do
+			task.wait()
+		end
+		task.wait(0.05)
 	end
 
-	-- Anchor & disable collisions FIRST so parts never shift or overlap
-	local anchorBatch, collisionBatch, materialBatch, resizeBatch = {}, {}, {}, {}
-	for _, entry in ipairs(gridMap) do
-		-- Tiny 0.002 Z-micro-offset on alternating checkerboard pixels eliminates any Z-fighting
-		local zJitter = ((entry.row + entry.col) % 2 == 0) and 0.002 or 0
-		local exactCFrame = entry.targetCFrame * CFrame.new(0, 0, zJitter)
-
-		table.insert(anchorBatch, { Part = entry.part, Anchored = true })
-		table.insert(collisionBatch, { Part = entry.part, CanCollide = false })
-		table.insert(materialBatch, { Part = entry.part, Material = Enum.Material.SmoothPlastic })
-		table.insert(resizeBatch, {
-			Part = entry.part,
-			CFrame = exactCFrame,
-			Size = Vector3.new(pixelSize, pixelSize, pixelDepth)
-		})
+	-- Snap all blocks into exact 0.35 x 0.35 x 0.35 cubes in batches of 250
+	for i = 1, #gridMap, 250 do
+		local resizeBatch, anchorBatch, collisionBatch, materialBatch = {}, {}, {}, {}
+		for j = i, math.min(i + 249, #gridMap) do
+			local entry = gridMap[j]
+			table.insert(anchorBatch, { Part = entry.part, Anchored = true })
+			table.insert(collisionBatch, { Part = entry.part, CanCollide = false })
+			table.insert(materialBatch, { Part = entry.part, Material = Enum.Material.SmoothPlastic })
+			table.insert(resizeBatch, { Part = entry.part, CFrame = entry.cframe, Size = Vector3.new(pixelSize, pixelSize, pixelSize) })
+		end
+		pcall(function() endpoint:InvokeServer("SyncAnchor", anchorBatch) end)
+		pcall(function() endpoint:InvokeServer("SyncCollision", collisionBatch) end)
+		pcall(function() endpoint:InvokeServer("SyncMaterial", materialBatch) end)
+		pcall(function() endpoint:InvokeServer("SyncResize", resizeBatch) end)
 	end
 
-	pcall(function() endpoint:InvokeServer("SyncAnchor", anchorBatch) end)
-	pcall(function() endpoint:InvokeServer("SyncCollision", collisionBatch) end)
-	pcall(function() endpoint:InvokeServer("SyncMaterial", materialBatch) end)
-	-- Yield on SyncResize so every single pixel is guaranteed to snap into its exact square grid
-	pcall(function() endpoint:InvokeServer("SyncResize", resizeBatch) end)
-
-	isActivated = true
-	isPaused = false
+	isActivated, isPaused = true, false
 	btnTogglePlay.Text = "Stop / Pause"
 	btnTogglePlay.BackgroundColor3 = Color3.fromRGB(185, 55, 55)
-	controlPanel.Visible = true
+	if not isUiHidden then controlPanel.Visible = true end
+	-- Compact 5x7 pixel font for rendering real website titles/text on the F3X screen
+	local font5x7 = {
+		["A"]={"01110","10001","10001","11111","10001","10001","10001"},
+		["B"]={"11110","10001","10001","11110","10001","10001","11110"},
+		["C"]={"01111","10000","10000","10000","10000","10000","01111"},
+		["D"]={"11110","10001","10001","10001","10001","10001","11110"},
+		["E"]={"11111","10000","10000","11110","10000","10000","11111"},
+		["F"]={"11111","10000","10000","11110","10000","10000","10000"},
+		["G"]={"01111","10000","10000","10111","10001","10001","01111"},
+		["H"]={"10001","10001","10001","11111","10001","10001","10001"},
+		["I"]={"11111","00100","00100","00100","00100","00100","11111"},
+		["J"]={"00111","00010","00010","00010","10010","10010","01100"},
+		["K"]={"10001","10010","10100","11000","10100","10010","10001"},
+		["L"]={"10000","10000","10000","10000","10000","10000","11111"},
+		["M"]={"10001","11011","10101","10001","10001","10001","10001"},
+		["N"]={"10001","11001","10101","10011","10001","10001","10001"},
+		["O"]={"01110","10001","10001","10001","10001","10001","01110"},
+		["P"]={"11110","10001","10001","11110","10000","10000","10000"},
+		["Q"]={"01110","10001","10001","10001","10101","10010","01101"},
+		["R"]={"11110","10001","10001","11110","10100","10010","10001"},
+		["S"]={"01111","10000","10000","01110","00001","00001","11110"},
+		["T"]={"11111","00100","00100","00100","00100","00100","00100"},
+		["U"]={"10001","10001","10001","10001","10001","10001","01110"},
+		["V"]={"10001","10001","10001","10001","10001","01010","00100"},
+		["W"]={"10001","10001","10001","10001","10101","11011","10001"},
+		["X"]={"10001","10001","01010","00100","01010","10001","10001"},
+		["Y"]={"10001","10001","01010","00100","00100","00100","00100"},
+		["Z"]={"11111","00001","00010","00100","01000","10000","11111"},
+		["0"]={"01110","10001","10011","10101","11001","10001","01110"},
+		["1"]={"00100","01100","00100","00100","00100","00100","01110"},
+		["2"]={"01110","10001","00001","00110","01000","10000","11111"},
+		["3"]={"11110","00001","00001","01110","00001","00001","11110"},
+		["4"]={"00010","00110","01010","10010","11111","00010","00010"},
+		["5"]={"11111","10000","11110","00001","00001","10001","01110"},
+		["6"]={"01110","10000","10000","11110","10001","10001","01110"},
+		["7"]={"11111","00001","00010","00100","01000","01000","01000"},
+		["8"]={"01110","10001","10001","01110","10001","10001","01110"},
+		["9"]={"01110","10001","10001","01111","00001","00001","01110"},
+		["."]={"00000","00000","00000","00000","00000","01100","01100"},
+		["-"]={"00000","00000","00000","11111","00000","00000","00000"},
+		[":"]={"00000","01100","01100","00000","01100","01100","00000"},
+		["/"]={"00001","00010","00010","00100","01000","01000","10000"},
+		["|"]={"00100","00100","00100","00100","00100","00100","00100"},
+		[" "]={"00000","00000","00000","00000","00000","00000","00000"},
+	}
 
 	local excludeList = { character }
 	for _, p in ipairs(createdParts) do table.insert(excludeList, p) end
@@ -256,12 +415,10 @@ local function createF3XScreen(tool, endpoint)
 		[Enum.Material.Snow] = Color3.fromRGB(240, 245, 250),
 	}
 
-	local lastUpdate = 0
-	local isUpdating = false
+	local lastUpdate, isUpdating = 0, false
 
 	renderConnection = RunService.Heartbeat:Connect(function()
-		if isPaused or not controlPanel.Visible then return end
-		if isUpdating or (os.clock() - lastUpdate < 0.075) then return end
+		if isPaused or isUpdating or (os.clock() - lastUpdate < 0.085) then return end
 		lastUpdate = os.clock()
 		isUpdating = true
 
@@ -280,88 +437,105 @@ local function createF3XScreen(tool, endpoint)
 					local rayResult = workspace:Raycast(unitRay.Origin, unitRay.Direction * 500, rayParams)
 
 					if rayResult and rayResult.Instance then
-if rayResult.Instance:IsA("Terrain") then
-sampledColor = terrainColors[rayResult.Material] or Color3.fromRGB(90, 120, 80)
-else
-sampledColor = rayResult.Instance.Color
+						local baseColor = rayResult.Instance:IsA("Terrain")
+							and (terrainColors[rayResult.Material] or Color3.fromRGB(90, 120, 80))
+							or rayResult.Instance.Color
+						local shade = math.clamp(1 - (rayResult.Distance / 450), 0.72, 1.05) * (0.9 + rayResult.Normal.Y * 0.12)
+						sampledColor = Color3.new(math.clamp(baseColor.R * shade, 0, 1), math.clamp(baseColor.G * shade, 0, 1), math.clamp(baseColor.B * shade, 0, 1))
+					else
+						sampledColor = Color3.fromRGB(110, 175, 245):Lerp(Color3.fromRGB(205, 230, 255), 1 - (entry.row / rows))
+					end
+
+				elseif currentMode == "Website" then
+					-- Browser top bar (rows 21-24) + white webpage body with scrolling pixel text
+					if entry.row >= 21 then
+						sampledColor = (entry.col <= 6) and Color3.fromRGB(220, 75, 75) or Color3.fromRGB(45, 50, 65)
+					else
+						sampledColor = Color3.fromRGB(245, 247, 252)
+						if entry.row >= 9 and entry.row <= 15 then
+							local fontRow = 16 - entry.row
+							local scrollX = entry.col + math.floor(t * 10)
+							local charIdx = math.floor((scrollX - 1) / 6) % math.max(1, #webTitleText) + 1
+							local charCol = ((scrollX - 1) % 6) + 1
+							if charCol <= 5 then
+								local ch = string.sub(webTitleText, charIdx, charIdx)
+								local glyph = font5x7[ch] or font5x7[" "]
+								if string.sub(glyph[fontRow], charCol, charCol) == "1" then
+									sampledColor = Color3.fromRGB(20, 30, 55)
+								end
+							end
+						elseif entry.row == 5 or entry.row == 6 then
+							if entry.col >= 4 and entry.col <= 36 then
+								sampledColor = Color3.fromRGB(65, 130, 230)
+							end
+						end
+					end
+
+				elseif currentMode == "RainbowWave" then
+					local wave = math.sin(entry.col * 0.2 - t * 4) * 3.5
+					sampledColor = Color3.fromHSV(((entry.col / cols) + (entry.row + wave) * 0.025 - t * 0.25) % 1, 0.85, 1)
+
+				elseif currentMode == "OceanWave" then
+					local waveHeight = 12 + math.sin(entry.col * 0.18 - t * 3.5) * 5.5 + math.cos(entry.col * 0.1 + t * 2) * 2
+					if entry.row <= waveHeight - 1.6 then sampledColor = Color3.fromRGB(15, 85, 175)
+					elseif entry.row <= waveHeight then sampledColor = Color3.fromRGB(185, 240, 255)
+					else sampledColor = Color3.fromRGB(12, 22, 45) end
+
+				elseif currentMode == "Plasma" then
+					local v = math.sin(entry.col * 0.15 + t * 3) + math.sin(entry.row * 0.22 + t * 2.5) + math.sin((entry.col + entry.row) * 0.11 - t * 3)
+					sampledColor = Color3.fromHSV(((v + 3) / 6) % 1, 0.9, 0.95)
+
+				elseif currentMode == "Matrix" then
+					local colSeed = (entry.col * 7.13) % 24
+					local dropPos = rows - ((t * (11 + (entry.col % 6)) + colSeed) % (rows + 8))
+					local dist = entry.row - dropPos
+					if dist >= 0 and dist < 1.6 then sampledColor = Color3.fromRGB(190, 255, 190)
+					elseif dist >= 1.6 and dist < 10 then
+						local fade = 1 - (dist / 10)
+						sampledColor = Color3.fromRGB(0, math.floor(220 * fade), math.floor(55 * fade))
+					else sampledColor = Color3.fromRGB(5, 15, 8) end
+				end
+
+				local quantized = Color3.fromRGB(math.floor(sampledColor.R * 255), math.floor(sampledColor.G * 255), math.floor(sampledColor.B * 255))
+				if quantized ~= entry.lastColor then
+					entry.lastColor = quantized
+					table.insert(colorBatch, { Part = entry.part, Color = quantized, UnionColoring = true })
+				end
+			end
+		end
+
+		if #colorBatch > 0 then
+			task.spawn(function()
+				for i = 1, #colorBatch, 250 do
+					local subBatch = {}
+					for j = i, math.min(i + 249, #colorBatch) do table.insert(subBatch, colorBatch[j]) end
+					task.spawn(function() pcall(function() endpoint:InvokeServer("SyncColor", subBatch) end) end)
+				end
+				isUpdating = false
+			end)
+		else
+			isUpdating = false
+		end
+	end)
 end
-else
-local verticalRatio = entry.row / rows
-sampledColor = Color3.fromRGB(110, 175, 245):Lerp(Color3.fromRGB(200, 225, 255), 1 - verticalRatio)
-end
-elseif currentMode == "RainbowWave" then
-local wave = math.sin(entry.col * 0.35 - t * 4) * 2
-local hue = ((entry.col / cols) + (entry.row + wave) * 0.04 - t * 0.25) % 1
-sampledColor = Color3.fromHSV(hue, 0.85, 1)
-elseif currentMode == "OceanWave" then
-local waveHeight = 7 + math.sin(entry.col * 0.3 - t * 3.5) * 3.2 + math.cos(entry.col * 0.15 + t * 2) * 1.2
-if entry.row <= waveHeight - 1.1 then
-sampledColor = Color3.fromRGB(15, 85, 175)
-elseif entry.row <= waveHeight then
-sampledColor = Color3.fromRGB(185, 240, 255)
-else
-sampledColor = Color3.fromRGB(12, 22, 45)
-end
-elseif currentMode == "Plasma" then
-local v1 = math.sin(entry.col * 0.25 + t * 3)
-local v2 = math.sin(entry.row * 0.35 + t * 2.5)
-local v3 = math.sin((entry.col + entry.row) * 0.18 - t * 3)
-local hue = ((v1 + v2 + v3 + 3) / 6) % 1
-sampledColor = Color3.fromHSV(hue, 0.9, 0.95)
-elseif currentMode == "Matrix" then
-local colSeed = (entry.col * 7.13) % 14
-local dropPos = rows - ((t * (7 + (entry.col % 5)) + colSeed) % (rows + 5))
-local dist = entry.row - dropPos
-if dist >= 0 and dist < 1.1 then
-sampledColor = Color3.fromRGB(190, 255, 190)
-elseif dist >= 1.1 and dist < 6.5 then
-local fade = 1 - (dist / 6.5)
-sampledColor = Color3.fromRGB(0, math.floor(220 * fade), math.floor(55 * fade))
-else
-sampledColor = Color3.fromRGB(5, 15, 8)
-end
-end
-local r = math.floor(sampledColor.R * 255)
-local g = math.floor(sampledColor.G * 255)
-local b = math.floor(sampledColor.B * 255)
-local quantized = Color3.fromRGB(r, g, b)
-if quantized ~= entry.lastColor then
-entry.lastColor = quantized
-table.insert(colorBatch, {
-Part = entry.part,
-Color = quantized,
-UnionColoring = true
-})
-end
-end
-end
-if #colorBatch > 0 then
-task.spawn(function()
-pcall(function() endpoint:InvokeServer("SyncColor", colorBatch) end)
-isUpdating = false
-end)
-else
-isUpdating = false
-end
-end)
-end
+
 checkButton.MouseButton1Click:Connect(function()
-local tool, endpoint = findBuildingToolAndEndpoint()
-if tool and endpoint then
-checkButton.Text = "Building Screen..."
-checkButton.BackgroundColor3 = Color3.fromRGB(45, 160, 75)
-task.spawn(function() createF3XScreen(tool, endpoint) end)
-elseif tool and not endpoint then
-controlPanel.Visible = false
-checkButton.Text = "Found, no SyncAPI!"
-checkButton.BackgroundColor3 = Color3.fromRGB(200, 130, 30)
-else
-isActivated = false
-controlPanel.Visible = false
-checkButton.Text = "No F3X/Fork3X Found"
-checkButton.BackgroundColor3 = Color3.fromRGB(170, 50, 50)
-end
-task.wait(2.5)
-checkButton.Text = "Check Inventory"
-checkButton.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+	local tool, endpoint = findBuildingToolAndEndpoint()
+	if tool and endpoint then
+		checkButton.Text = "Building Screen..."
+		checkButton.BackgroundColor3 = Color3.fromRGB(45, 160, 75)
+		task.spawn(function() createF3XScreen(tool, endpoint) end)
+	elseif tool and not endpoint then
+		controlPanel.Visible = false
+		checkButton.Text = "Found, no SyncAPI!"
+		checkButton.BackgroundColor3 = Color3.fromRGB(200, 130, 30)
+	else
+		isActivated, controlPanel.Visible = false, false
+		checkButton.Text = "No F3X/Fork3X Found"
+		checkButton.BackgroundColor3 = Color3.fromRGB(170, 50, 50)
+	end
+
+	task.wait(2.5)
+	checkButton.Text = "Check Inventory"
+	checkButton.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
 end)
