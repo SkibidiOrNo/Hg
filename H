@@ -316,16 +316,19 @@ local function resetMinecraftChunk()
 			end
 		end
 	end
-	mcWorld = "wood"
-	mcWorld = "wood"
-	mcWorld = "wood"
+	-- Oak tree trunk at (6, 4..6, 6) and canopy at y = 6..8
+	mcWorld[6][4][6] = "wood"
+	mcWorld[6][5][6] = "wood"
+	mcWorld[6][6][6] = "wood"
 	for lx = 5, 7 do
 		for lz = 5, 7 do
-			mcWorld[lx][lz] = "leaf"
-			mcWorld[lx][lz] = "leaf"
+			if not (lx == 6 and lz == 6) then
+				mcWorld[lx][6][lz] = "leaf"
+			end
+			mcWorld[lx][7][lz] = "leaf"
 		end
 	end
-	mcWorld = "leaf"
+	mcWorld[6][8][6] = "leaf"
 	mcCam = { x = 2.2, y = 5.2, z = 2.2, yaw = 0.78, pitch = -0.25, vy = 0, grounded = false }
 end
 resetMinecraftChunk()
