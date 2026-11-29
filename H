@@ -93,9 +93,7 @@ hideGuiBtn.MouseButton1Click:Connect(function()
 end)
 
 checkButton.MouseButton1Click:Connect(function()
-	if uiRefs.onCheckClicked then
-		uiRefs.onCheckClicked()
-	end
+	if uiRefs.onCheckClicked then uiRefs.onCheckClicked() end
 end)
 local setupModal = Instance.new("Frame")
 setupModal.Size = UDim2.new(0, 330, 0, 255)
@@ -197,6 +195,89 @@ local boxCols = makeInputBox("Cols", "36", UDim2.new(0, 10, 0, 164), UDim2.new(0
 local boxRows = makeInputBox("Rows", "20", UDim2.new(0, 117, 0, 164), UDim2.new(0, 95, 0, 32))
 local boxStud = makeInputBox("Studs", "0.3", UDim2.new(0, 224, 0, 164), UDim2.new(0, 96, 0, 32))
 local btnCustomBuild = makeSetupBtn("Build Custom Screen", UDim2.new(0, 10, 0, 204), UDim2.new(1, -20, 0, 38), Color3.fromRGB(125, 75, 185))
+local controlPanel = Instance.new("Frame")
+controlPanel.Size = UDim2.new(0, 340, 0, 276)
+controlPanel.Position = UDim2.new(0.5, -170, 1, -414)
+controlPanel.BackgroundColor3 = Color3.fromRGB(25, 25, 32)
+controlPanel.BorderSizePixel = 0
+controlPanel.Visible = false
+controlPanel.Parent = screenGui
+Instance.new("UICorner", controlPanel).CornerRadius = UDim.new(0, 10)
+uiRefs.controlPanel = controlPanel
+
+local panelTitle = Instance.new("TextLabel")
+panelTitle.Size = UDim2.new(1, 0, 0, 26)
+panelTitle.BackgroundTransparency = 1
+panelTitle.Text = "Server Screen Controls (Drag)"
+panelTitle.TextColor3 = Color3.fromRGB(220, 225, 240)
+panelTitle.Font = Enum.Font.SourceSansBold
+panelTitle.TextSize = 16
+panelTitle.Parent = controlPanel
+makeDraggable(panelTitle, controlPanel)
+
+local function createPanelButton(text, size, pos, bgColor)
+	local btn = Instance.new("TextButton")
+	btn.Size = size
+	btn.Position = pos
+	btn.BackgroundColor3 = bgColor
+	btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	btn.Font = Enum.Font.SourceSansBold
+	btn.TextSize = 13
+	btn.Text = text
+	btn.Parent = controlPanel
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+	return btn
+end
+
+local btnCapture = createPanelButton("Screen Capture", UDim2.new(0, 102, 0, 32), UDim2.new(0, 10, 0, 28), Color3.fromRGB(50, 120, 200))
+local btnRainbowWave = createPanelButton("Rainbow Wave", UDim2.new(0, 102, 0, 32), UDim2.new(0, 119, 0, 28), Color3.fromRGB(45, 45, 60))
+local btnOceanWave = createPanelButton("Ocean Waves", UDim2.new(0, 102, 0, 32), UDim2.new(0, 228, 0, 28), Color3.fromRGB(45, 45, 60))
+local btnPlasma = createPanelButton("Plasma", UDim2.new(0, 102, 0, 32), UDim2.new(0, 10, 0, 65), Color3.fromRGB(45, 45, 60))
+local btnMatrix = createPanelButton("Matrix Rain", UDim2.new(0, 102, 0, 32), UDim2.new(0, 119, 0, 65), Color3.fromRGB(45, 45, 60))
+local btnBadApple = createPanelButton("Bad Apple!!", UDim2.new(0, 102, 0, 32), UDim2.new(0, 228, 0, 65), Color3.fromRGB(45, 45, 60))
+local btnFire = createPanelButton("Fire Effect", UDim2.new(0, 102, 0, 32), UDim2.new(0, 10, 0, 102), Color3.fromRGB(45, 45, 60))
+local btnStarfield = createPanelButton("Starfield", UDim2.new(0, 102, 0, 32), UDim2.new(0, 119, 0, 102), Color3.fromRGB(45, 45, 60))
+local btnFlamingo = createPanelButton("Flamingo YT", UDim2.new(0, 102, 0, 32), UDim2.new(0, 228, 0, 102), Color3.fromRGB(45, 45, 60))
+local btnNotepad = createPanelButton("Notepad + KB", UDim2.new(0, 156, 0, 32), UDim2.new(0, 10, 0, 142), Color3.fromRGB(70, 90, 130))
+local btnMinecraft = createPanelButton("3D Mini-Minecraft", UDim2.new(0, 156, 0, 32), UDim2.new(0, 174, 0, 142), Color3.fromRGB(55, 135, 65))
+local btnHideBlocks = createPanelButton("Hide Blocks: OFF", UDim2.new(0, 156, 0, 32), UDim2.new(0, 10, 0, 180), Color3.fromRGB(80, 65, 130))
+local btnTogglePreview = createPanelButton("Server Preview: OFF", UDim2.new(0, 156, 0, 32), UDim2.new(0, 174, 0, 180), Color3.fromRGB(45, 110, 135))
+local btnTogglePlay = createPanelButton("Stop / Pause", UDim2.new(0, 320, 0, 34), UDim2.new(0, 10, 0, 220), Color3.fromRGB(185, 55, 55))
+
+local presetButtons = {
+	["Capture"] = btnCapture, ["RainbowWave"] = btnRainbowWave, ["OceanWave"] = btnOceanWave,
+	["Plasma"] = btnPlasma, ["Matrix"] = btnMatrix, ["BadApple"] = btnBadApple,
+	["Fire"] = btnFire, ["Starfield"] = btnStarfield, ["Flamingo"] = btnFlamingo,
+	["Notepad"] = btnNotepad, ["Minecraft"] = btnMinecraft,
+}
+
+local previewFrame = Instance.new("Frame")
+previewFrame.Size = UDim2.new(0, 210, 0, 142)
+previewFrame.Position = UDim2.new(0.03, 0, 0.12, 0)
+previewFrame.BackgroundColor3 = Color3.fromRGB(18, 20, 26)
+previewFrame.Visible = false
+previewFrame.Parent = screenGui
+Instance.new("UICorner", previewFrame).CornerRadius = UDim.new(0, 8)
+uiRefs.previewFrame = previewFrame
+
+local previewHeader = Instance.new("TextLabel")
+previewHeader.Size = UDim2.new(1, -10, 0, 22)
+previewHeader.Position = UDim2.new(0, 6, 0, 2)
+previewHeader.BackgroundTransparency = 1
+previewHeader.Text = "Server View | Delay: 0ms"
+previewHeader.TextColor3 = Color3.fromRGB(140, 225, 170)
+previewHeader.Font = Enum.Font.SourceSansBold
+previewHeader.TextSize = 12
+previewHeader.TextXAlignment = Enum.TextXAlignment.Left
+previewHeader.Parent = previewFrame
+makeDraggable(previewHeader, previewFrame)
+
+local previewCanvas = Instance.new("Frame")
+previewCanvas.Size = UDim2.new(0, 196, 0, 110)
+previewCanvas.Position = UDim2.new(0, 7, 0, 26)
+previewCanvas.BackgroundColor3 = Color3.fromRGB(10, 10, 14)
+previewCanvas.BorderSizePixel = 0
+previewCanvas.Parent = previewFrame
 local mcActionFrame = Instance.new("Frame")
 mcActionFrame.Size = UDim2.new(0, 145, 0, 210)
 mcActionFrame.Position = UDim2.new(1, -235, 1, -295)
@@ -580,7 +661,6 @@ local function benchmarkAndAutoSelect(tool, endpoint)
 	elseif ms < 360 then return 32, 18, 0.35, ms
 	else return 24, 14, 0.45, ms end
 end
-
 local function startRenderLoop(cols, rows)
 	local BLACK, WHITE = Color3.fromRGB(12, 12, 14), Color3.fromRGB(248, 248, 250)
 	local font5x7 = {
@@ -703,6 +783,63 @@ local function startRenderLoop(cols, rows)
 					colOut = (math.sqrt(rx^2 + ry^2) < 0.75 and rx < 0) and BLACK or WHITE
 				elseif currentMode == "RainbowWave" then
 					colOut = Color3.fromHSV(((c / cols) + (r / rows) * 0.5 - t * 0.35) % 1, 0.85, 1)
+				elseif currentMode == "OceanWave" then
+					local wh = (rows * 0.5) + math.sin((c / cols) * 8 - t * 4) * (rows * 0.22)
+					colOut = (r <= wh) and Color3.fromRGB(20, 105, 195) or Color3.fromRGB(12, 22, 45)
+				elseif currentMode == "Plasma" then
+					local v = math.sin((c / cols) * 6 + t * 3) + math.sin((r / rows) * 5 + t * 2.5)
+					colOut = Color3.fromHSV(((v + 2) / 4) % 1, 0.9, 0.95)
+				elseif currentMode == "Matrix" then
+					local drop = rows - ((t * 10 + c * 5) % (rows + 6))
+					colOut = (r >= drop and r < drop + 2.5) and Color3.fromRGB(40, 240, 90) or Color3.fromRGB(5, 18, 8)
+				elseif currentMode == "Fire" then
+					local heat = math.clamp(1.1 - (r / rows) + math.sin((c / cols) * 16 + t * 14) * 0.18, 0, 1)
+					colOut = Color3.fromHSV(heat * 0.13, 0.95, heat)
+				elseif currentMode == "Starfield" then
+					local sx = (c + math.floor(t * (3 + (r % 3)))) % cols
+					colOut = ((sx * 19 + r * 37) % 47 == 0) and WHITE or Color3.fromRGB(8, 10, 18)
+				end
+
+				local qr = math.floor(colOut.R * 8 + 0.5) * 32
+				local qg = math.floor(colOut.G * 8 + 0.5) * 32
+				local qb = math.floor(colOut.B * 8 + 0.5) * 32
+				local diff = math.abs(qr - entry.lastR) + math.abs(qg - entry.lastG) + math.abs(qb - entry.lastB)
+				if diff > 0 then
+					table.insert(candidates, { entry = entry, r = qr, g = qg, b = qb, diff = diff })
+				end
+			end
+		end
+
+		if #candidates > 0 then
+			if #candidates > MAX_UPDATES_PER_TICK then
+				table.sort(candidates, function(a, b) return a.diff > b.diff end)
+			end
+			local sendCount = math.min(#candidates, MAX_UPDATES_PER_TICK)
+			local colorBatch, appliedItems = {}, {}
+			for i = 1, sendCount do
+				local item = candidates[i]
+				local finalCol = Color3.fromRGB(math.min(255, item.r), math.min(255, item.g), math.min(255, item.b))
+				item.entry.lastR, item.entry.lastG, item.entry.lastB = item.r, item.g, item.b
+				table.insert(colorBatch, { Part = item.entry.part, Color = finalCol, UnionColoring = true })
+				table.insert(appliedItems, { entry = item.entry, color = finalCol })
+			end
+
+			inFlight += 1
+			local sendStart = os.clock()
+			task.spawn(function()
+				pcall(function() activeEndpoint:InvokeServer("SyncColor", colorBatch) end)
+				local roundTripMs = math.floor((os.clock() - sendStart) * 1000)
+				if showServerPreview then
+					previewHeader.Text = "Server View | Delay: " .. roundTripMs .. "ms"
+					for _, app in ipairs(appliedItems) do
+						if app.entry.preview then app.entry.preview.BackgroundColor3 = app.color end
+					end
+				end
+				inFlight = math.max(0, inFlight - 1)
+			end)
+		end
+	end)
+end
 local function buildCustomServerScreen(cols, rows, pixelSize)
 	setupModal.Visible = false
 	if renderConnection then renderConnection:Disconnect(); renderConnection = nil end
@@ -791,6 +928,7 @@ local function buildCustomServerScreen(cols, rows, pixelSize)
 		local t0 = os.clock()
 		while doneInWave < targetInWave and (os.clock() - t0 < 2.5) do task.wait() end
 	end
+
 	for i = 1, #gridMap, 350 do
 		local resizeBatch, anchorBatch, collisionBatch, materialBatch = {}, {}, {}, {}
 		for j = i, math.min(i + 349, #gridMap) do
