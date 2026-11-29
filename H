@@ -95,106 +95,6 @@ end)
 checkButton.MouseButton1Click:Connect(function()
 	if uiRefs.onCheckClicked then uiRefs.onCheckClicked() end
 end)
-local setupModal = Instance.new("Frame")
-setupModal.Size = UDim2.new(0, 330, 0, 255)
-setupModal.Position = UDim2.new(0.5, -165, 0.5, -135)
-setupModal.BackgroundColor3 = Color3.fromRGB(24, 26, 34)
-setupModal.BorderSizePixel = 0
-setupModal.Visible = false
-setupModal.ZIndex = 10
-setupModal.Parent = screenGui
-Instance.new("UICorner", setupModal).CornerRadius = UDim.new(0, 10)
-uiRefs.setupModal = setupModal
-
-local setupTitle = Instance.new("TextLabel")
-setupTitle.Size = UDim2.new(1, -34, 0, 28)
-setupTitle.Position = UDim2.new(0, 10, 0, 2)
-setupTitle.BackgroundTransparency = 1
-setupTitle.Text = "Select Screen Size & Studs (Drag)"
-setupTitle.TextColor3 = Color3.fromRGB(230, 235, 250)
-setupTitle.Font = Enum.Font.SourceSansBold
-setupTitle.TextSize = 15
-setupTitle.TextXAlignment = Enum.TextXAlignment.Left
-setupTitle.ZIndex = 11
-setupTitle.Parent = setupModal
-makeDraggable(setupTitle, setupModal)
-
-local closeSetupBtn = Instance.new("TextButton")
-closeSetupBtn.Size = UDim2.new(0, 24, 0, 24)
-closeSetupBtn.Position = UDim2.new(1, -28, 0, 4)
-closeSetupBtn.BackgroundColor3 = Color3.fromRGB(175, 50, 50)
-closeSetupBtn.Text = "X"
-closeSetupBtn.TextColor3 = Color3.new(1, 1, 1)
-closeSetupBtn.Font = Enum.Font.SourceSansBold
-closeSetupBtn.ZIndex = 11
-closeSetupBtn.Parent = setupModal
-Instance.new("UICorner", closeSetupBtn).CornerRadius = UDim.new(0, 5)
-closeSetupBtn.MouseButton1Click:Connect(function() setupModal.Visible = false end)
-
-local pingLabel = Instance.new("TextLabel")
-pingLabel.Size = UDim2.new(1, -20, 0, 22)
-pingLabel.Position = UDim2.new(0, 10, 0, 30)
-pingLabel.BackgroundColor3 = Color3.fromRGB(34, 38, 50)
-pingLabel.Text = "Server Speed: Ready to benchmark"
-pingLabel.TextColor3 = Color3.fromRGB(140, 220, 160)
-pingLabel.Font = Enum.Font.SourceSansBold
-pingLabel.TextSize = 13
-pingLabel.ZIndex = 11
-pingLabel.Parent = setupModal
-Instance.new("UICorner", pingLabel).CornerRadius = UDim.new(0, 5)
-
-local function makeSetupBtn(text, pos, size, color)
-	local b = Instance.new("TextButton")
-	b.Size = size
-	b.Position = pos
-	b.BackgroundColor3 = color
-	b.TextColor3 = Color3.new(1, 1, 1)
-	b.Font = Enum.Font.SourceSansBold
-	b.TextSize = 13
-	b.Text = text
-	b.ZIndex = 11
-	b.Parent = setupModal
-	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
-	return b
-end
-
-local btnAutoBuild = makeSetupBtn("Auto (Best for Current Lag)", UDim2.new(0, 10, 0, 58), UDim2.new(1, -20, 0, 34), Color3.fromRGB(45, 145, 85))
-local btnPresetLow = makeSetupBtn("Fast\n24x14 (0.45)", UDim2.new(0, 10, 0, 98), UDim2.new(0, 98, 0, 38), Color3.fromRGB(50, 95, 165))
-local btnPresetMed = makeSetupBtn("Balanced\n32x18 (0.35)", UDim2.new(0, 116, 0, 98), UDim2.new(0, 98, 0, 38), Color3.fromRGB(50, 95, 165))
-local btnPresetHd = makeSetupBtn("Crisp HD\n48x27 (0.25)", UDim2.new(0, 222, 0, 98), UDim2.new(0, 98, 0, 38), Color3.fromRGB(50, 95, 165))
-
-local customLabel = Instance.new("TextLabel")
-customLabel.Size = UDim2.new(1, -20, 0, 20)
-customLabel.Position = UDim2.new(0, 10, 0, 142)
-customLabel.BackgroundTransparency = 1
-customLabel.Text = "Custom Width  x  Height  &  Stud Size:"
-customLabel.TextColor3 = Color3.fromRGB(200, 205, 220)
-customLabel.Font = Enum.Font.SourceSansBold
-customLabel.TextSize = 13
-customLabel.TextXAlignment = Enum.TextXAlignment.Left
-customLabel.ZIndex = 11
-customLabel.Parent = setupModal
-
-local function makeInputBox(placeholder, defaultVal, pos, size)
-	local tb = Instance.new("TextBox")
-	tb.Size = size
-	tb.Position = pos
-	tb.BackgroundColor3 = Color3.fromRGB(16, 18, 24)
-	tb.TextColor3 = Color3.new(1, 1, 1)
-	tb.PlaceholderText = placeholder
-	tb.Text = defaultVal
-	tb.Font = Enum.Font.SourceSansBold
-	tb.TextSize = 14
-	tb.ZIndex = 11
-	tb.Parent = setupModal
-	Instance.new("UICorner", tb).CornerRadius = UDim.new(0, 5)
-	return tb
-end
-
-local boxCols = makeInputBox("Cols", "36", UDim2.new(0, 10, 0, 164), UDim2.new(0, 95, 0, 32))
-local boxRows = makeInputBox("Rows", "20", UDim2.new(0, 117, 0, 164), UDim2.new(0, 95, 0, 32))
-local boxStud = makeInputBox("Studs", "0.3", UDim2.new(0, 224, 0, 164), UDim2.new(0, 96, 0, 32))
-local btnCustomBuild = makeSetupBtn("Build Custom Screen", UDim2.new(0, 10, 0, 204), UDim2.new(1, -20, 0, 38), Color3.fromRGB(125, 75, 185))
 local controlPanel = Instance.new("Frame")
 controlPanel.Size = UDim2.new(0, 340, 0, 276)
 controlPanel.Position = UDim2.new(0.5, -170, 1, -414)
@@ -1001,4 +901,4 @@ uiRefs.onCheckClicked = function()
 		checkButton.Text = "Check Inventory"
 		checkButton.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
 	end
-end
+end)
