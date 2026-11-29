@@ -71,8 +71,8 @@ Instance.new("UICorner", hideGuiBtn).CornerRadius = UDim.new(0, 8)
 makeDraggable(checkButton, mainBar)
 
 local controlPanel = Instance.new("Frame")
-controlPanel.Size = UDim2.new(0, 340, 0, 238)
-controlPanel.Position = UDim2.new(0.5, -170, 1, -376)
+controlPanel.Size = UDim2.new(0, 340, 0, 272)
+controlPanel.Position = UDim2.new(0.5, -170, 1, -410)
 controlPanel.BackgroundColor3 = Color3.fromRGB(25, 25, 32)
 controlPanel.BorderSizePixel = 0
 controlPanel.Visible = false
@@ -82,7 +82,7 @@ Instance.new("UICorner", controlPanel).CornerRadius = UDim.new(0, 10)
 local panelTitle = Instance.new("TextLabel")
 panelTitle.Size = UDim2.new(1, 0, 0, 26)
 panelTitle.BackgroundTransparency = 1
-panelTitle.Text = "46x26 Screen Modes & Tools (Drag)"
+panelTitle.Text = "54x30 HD Screen Modes (Drag)"
 panelTitle.TextColor3 = Color3.fromRGB(220, 225, 240)
 panelTitle.Font = Enum.Font.SourceSansBold
 panelTitle.TextSize = 16
@@ -113,18 +113,31 @@ local btnBadApple = createPanelButton("Bad Apple!!", UDim2.new(0, 102, 0, 32), U
 
 local btnFire = createPanelButton("Fire Effect", UDim2.new(0, 102, 0, 32), UDim2.new(0, 10, 0, 102), Color3.fromRGB(45, 45, 60))
 local btnStarfield = createPanelButton("Starfield", UDim2.new(0, 102, 0, 32), UDim2.new(0, 119, 0, 102), Color3.fromRGB(45, 45, 60))
-local btnFlamingo = createPanelButton("Flamingo YT", UDim2.new(0, 102, 0, 32), UDim2.new(0, 228, 0, 102), Color3.fromRGB(45, 45, 60))
+local btnNotepad = createPanelButton("Notepad + KB", UDim2.new(0, 102, 0, 32), UDim2.new(0, 228, 0, 102), Color3.fromRGB(45, 45, 60))
 
-local btnNotepad = createPanelButton("Notepad + KB", UDim2.new(0, 156, 0, 32), UDim2.new(0, 10, 0, 142), Color3.fromRGB(70, 90, 130))
-local btnMinecraft = createPanelButton("Mini Minecraft", UDim2.new(0, 156, 0, 32), UDim2.new(0, 174, 0, 142), Color3.fromRGB(55, 135, 65))
+-- YouTube Video ID Input + Play Button
+local videoIdBox = Instance.new("TextBox")
+videoIdBox.Size = UDim2.new(0, 211, 0, 32)
+videoIdBox.Position = UDim2.new(0, 10, 0, 140)
+videoIdBox.BackgroundColor3 = Color3.fromRGB(16, 18, 24)
+videoIdBox.TextColor3 = Color3.fromRGB(235, 240, 255)
+videoIdBox.PlaceholderText = "Roblox Video ID (e.g. 5608297917)"
+videoIdBox.Text = "5608297917"
+videoIdBox.Font = Enum.Font.SourceSans
+videoIdBox.TextSize = 13
+videoIdBox.ClearTextOnFocus = false
+videoIdBox.Parent = controlPanel
+Instance.new("UICorner", videoIdBox).CornerRadius = UDim.new(0, 6)
 
-local btnTogglePlay = createPanelButton("Stop / Pause", UDim2.new(0, 320, 0, 34), UDim2.new(0, 10, 0, 184), Color3.fromRGB(185, 55, 55))
+local btnYouTube = createPanelButton("YouTube Video", UDim2.new(0, 102, 0, 32), UDim2.new(0, 228, 0, 140), Color3.fromRGB(195, 40, 40))
+local btnMinecraft = createPanelButton("3D Mini-Minecraft (1 Chunk)", UDim2.new(0, 320, 0, 32), UDim2.new(0, 10, 0, 178), Color3.fromRGB(55, 135, 65))
+local btnTogglePlay = createPanelButton("Stop / Pause", UDim2.new(0, 320, 0, 34), UDim2.new(0, 10, 0, 218), Color3.fromRGB(185, 55, 55))
 
 local presetButtons = {
 	["Capture"] = btnCapture, ["RainbowWave"] = btnRainbowWave, ["OceanWave"] = btnOceanWave,
 	["Plasma"] = btnPlasma, ["Matrix"] = btnMatrix, ["BadApple"] = btnBadApple,
-	["Fire"] = btnFire, ["Starfield"] = btnStarfield, ["Flamingo"] = btnFlamingo,
-	["Notepad"] = btnNotepad, ["Minecraft"] = btnMinecraft,
+	["Fire"] = btnFire, ["Starfield"] = btnStarfield, ["Notepad"] = btnNotepad,
+	["YouTube"] = btnYouTube, ["Minecraft"] = btnMinecraft,
 }
 
 local isActivated, isPaused, isUiHidden = false, false, false
@@ -133,10 +146,20 @@ local renderConnection = nil
 local createdParts, gridMap = {}, {}
 local badAppleStart = os.clock()
 local notepadText = "HELLO ROBLOX!"
+-- Built-in VideoFrame for playing Roblox-hosted Video IDs in YouTube mode
+local videoPlayer = Instance.new("VideoFrame")
+videoPlayer.Size = UDim2.new(0, 160, 0, 90)
+videoPlayer.Position = UDim2.new(0, 12, 0, 60)
+videoPlayer.BackgroundColor3 = Color3.new(0, 0, 0)
+videoPlayer.Looped = true
+videoPlayer.Volume = 0.5
+videoPlayer.Visible = false
+videoPlayer.Parent = screenGui
+
 -- Scalable Mobile Notepad Window with Touch Keyboard
 local notepadFrame = Instance.new("Frame")
 notepadFrame.Size = UDim2.new(0, 320, 0, 220)
-notepadFrame.Position = UDim2.new(0.05, 0, 0.25, 0)
+notepadFrame.Position = UDim2.new(0.05, 0, 0.22, 0)
 notepadFrame.BackgroundColor3 = Color3.fromRGB(22, 24, 30)
 notepadFrame.Visible = false
 notepadFrame.Parent = screenGui
@@ -180,7 +203,6 @@ noteDisplay:GetPropertyChangedSignal("Text"):Connect(function()
 	notepadText = string.upper(noteDisplay.Text)
 end)
 
--- Built-in Touch Keyboard for Mobile
 local kbFrame = Instance.new("Frame")
 kbFrame.Size = UDim2.new(1, -16, 1, -96)
 kbFrame.Position = UDim2.new(0, 8, 0, 76)
@@ -206,19 +228,14 @@ for rIdx, keyRow in ipairs(rowsKeys) do
 		kBtn.Parent = kbFrame
 		Instance.new("UICorner", kBtn).CornerRadius = UDim.new(0, 4)
 		kBtn.MouseButton1Click:Connect(function()
-			if keyChar == "DEL" then
-				notepadText = string.sub(notepadText, 1, math.max(0, #notepadText - 1))
-			elseif keyChar == "SPACE" then
-				notepadText = notepadText .. " "
-			else
-				notepadText = notepadText .. keyChar
-			end
+			if keyChar == "DEL" then notepadText = string.sub(notepadText, 1, math.max(0, #notepadText - 1))
+			elseif keyChar == "SPACE" then notepadText = notepadText .. " "
+			else notepadText = notepadText .. keyChar end
 			noteDisplay.Text = notepadText
 		end)
 	end
 end
 
--- Corner Scale Handle for Notepad
 local scaleHandle = Instance.new("TextButton")
 scaleHandle.Size = UDim2.new(0, 22, 0, 22)
 scaleHandle.Position = UDim2.new(1, -22, 1, -22)
@@ -231,9 +248,7 @@ Instance.new("UICorner", scaleHandle).CornerRadius = UDim.new(0, 4)
 local scaling, scaleStart, startSize = false, nil, nil
 scaleHandle.InputBegan:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-		scaling = true
-		scaleStart = input.Position
-		startSize = notepadFrame.Size
+		scaling, scaleStart, startSize = true, input.Position, notepadFrame.Size
 	end
 end)
 UserInputService.InputChanged:Connect(function(input)
@@ -246,7 +261,44 @@ UserInputService.InputEnded:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then scaling = false end
 end)
 
--- Right-Side Minecraft Left-Click (Break) & Right-Click (Place) Buttons near Jump Button
+-- Minecraft HUD: 5-Slot Block Hotbar + Left/Right Click Buttons near Jump Button
+local mcHotbar = Instance.new("Frame")
+mcHotbar.Size = UDim2.new(0, 280, 0, 46)
+mcHotbar.Position = UDim2.new(0.5, -140, 1, -182)
+mcHotbar.BackgroundColor3 = Color3.fromRGB(20, 20, 24)
+mcHotbar.Visible = false
+mcHotbar.Parent = screenGui
+Instance.new("UICorner", mcHotbar).CornerRadius = UDim.new(0, 6)
+
+local mcSlots = {
+	{ id = "grass", name = "Grass", color = Color3.fromRGB(85, 165, 65) },
+	{ id = "dirt",  name = "Dirt",  color = Color3.fromRGB(135, 95, 60) },
+	{ id = "stone", name = "Stone", color = Color3.fromRGB(125, 125, 130) },
+	{ id = "wood",  name = "Wood",  color = Color3.fromRGB(115, 78, 42) },
+	{ id = "leaf",  name = "Leaf",  color = Color3.fromRGB(45, 130, 45) },
+}
+local selectedSlot = 1
+local slotButtons = {}
+
+for i, slot in ipairs(mcSlots) do
+	local sBtn = Instance.new("TextButton")
+	sBtn.Size = UDim2.new(0, 50, 0, 38)
+	sBtn.Position = UDim2.new(0, 6 + (i - 1) * 54, 0, 4)
+	sBtn.BackgroundColor3 = slot.color
+	sBtn.TextColor3 = Color3.new(1, 1, 1)
+	sBtn.Font = Enum.Font.SourceSansBold
+	sBtn.TextSize = 12
+	sBtn.Text = i .. "\n" .. slot.name
+	sBtn.BorderSizePixel = (i == 1) and 3 or 0
+	sBtn.BorderColor3 = Color3.new(1, 1, 1)
+	sBtn.Parent = mcHotbar
+	slotButtons[i] = sBtn
+	sBtn.MouseButton1Click:Connect(function()
+		selectedSlot = i
+		for idx, b in ipairs(slotButtons) do b.BorderSizePixel = (idx == i) and 3 or 0 end
+	end)
+end
+
 local mcActionFrame = Instance.new("Frame")
 mcActionFrame.Size = UDim2.new(0, 74, 0, 148)
 mcActionFrame.Position = UDim2.new(1, -165, 1, -230)
@@ -260,7 +312,7 @@ btnLeftClick.BackgroundColor3 = Color3.fromRGB(190, 60, 60)
 btnLeftClick.TextColor3 = Color3.new(1, 1, 1)
 btnLeftClick.Font = Enum.Font.SourceSansBold
 btnLeftClick.TextSize = 14
-btnLeftClick.Text = "Break\n(L-Click)"
+btnLeftClick.Text = "Mine\n(L-Click)"
 btnLeftClick.Parent = mcActionFrame
 Instance.new("UICorner", btnLeftClick).CornerRadius = UDim.new(0, 12)
 
@@ -274,15 +326,15 @@ btnRightClick.TextSize = 14
 btnRightClick.Text = "Place\n(R-Click)"
 btnRightClick.Parent = mcActionFrame
 Instance.new("UICorner", btnRightClick).CornerRadius = UDim.new(0, 12)
--- 1-Chunk Mini-Minecraft (8x8 horizontal, 3 terrain layers + oak tree)
+-- 3D 1-Chunk Mini-Minecraft (8x8 chunk, 3 terrain layers: stone, dirt, grass + oak tree)
 local mcWorld = {}
-local mcPlayer = { x = 4, y = 4, z = 4, yaw = 0 }
+local mcCam = { x = 2.5, y = 4.6, z = 2.5, yaw = 0.78 }
 
 local function resetMinecraftChunk()
 	mcWorld = {}
 	for x = 1, 8 do
 		mcWorld[x] = {}
-		for y = 1, 7 do
+		for y = 1, 8 do
 			mcWorld[x][y] = {}
 			for z = 1, 8 do
 				if y == 1 then mcWorld[x][y][z] = "stone"
@@ -292,51 +344,72 @@ local function resetMinecraftChunk()
 			end
 		end
 	end
-	-- Build tree at (6, 6)
-	mcWorld[6][4][6] = "wood"
-	mcWorld[6][5][6] = "wood"
+	-- Oak tree at (6, 6)
+	mcWorld = "wood"
+	mcWorld = "wood"
+	mcWorld = "wood"
 	for lx = 5, 7 do
 		for lz = 5, 7 do
-			mcWorld[lx][6][lz] = "leaf"
+			mcWorld[lx][lz] = "leaf"
+			mcWorld[lx][lz] = "leaf"
 		end
 	end
-	mcWorld[6][7][6] = "leaf"
-	mcPlayer = { x = 3.5, y = 4.0, z = 3.5, yaw = 0.7 }
+	mcWorld = "leaf"
+	mcCam = { x = 2.2, y = 4.7, z = 2.2, yaw = 0.78 }
 end
 resetMinecraftChunk()
 
-local function getFacingBlock()
-	local dx = math.cos(mcPlayer.yaw)
-	local dz = math.sin(mcPlayer.yaw)
-	local tx = math.clamp(math.floor(mcPlayer.x + dx * 1.4), 1, 8)
-	local tz = math.clamp(math.floor(mcPlayer.z + dz * 1.4), 1, 8)
-	return tx, tz
+-- 3D Voxel Raymarcher (returns hit block, adjacent empty slot, and face shade)
+local function castVoxelRay(ox, oy, oz, dx, dy, dz)
+	local step = 0.18
+	local prevX, prevY, prevZ = math.floor(ox), math.floor(oy), math.floor(oz)
+	for dist = 0.4, 11.0, step do
+		local px = ox + dx * dist
+		local py = oy + dy * dist
+		local pz = oz + dz * dist
+		local bx, by, bz = math.floor(px), math.floor(py), math.floor(pz)
+		if bx >= 1 and bx <= 8 and by >= 1 and by <= 8 and bz >= 1 and bz <= 8 then
+			local blk = mcWorld[bx][by][bz]
+			if blk then
+				local shade = (by ~= prevY) and 1.05 or ((bx ~= prevX) and 0.88 or 0.75)
+				return blk, bx, by, bz, prevX, prevY, prevZ, shade
+			end
+		end
+		prevX, prevY, prevZ = bx, by, bz
+	end
+	return nil
 end
 
-btnLeftClick.MouseButton1Click:Connect(function()
-	local tx, tz = getFacingBlock()
-	for y = 7, 1, -1 do
-		if mcWorld[tx][y][tz] then
-			mcWorld[tx][y][tz] = nil
-			break
-		end
+local function mineTargetBlock()
+	local dx, dz = math.cos(mcCam.yaw), math.sin(mcCam.yaw)
+	local blk, bx, by, bz = castVoxelRay(mcCam.x, mcCam.y, mcCam.z, dx, -0.25, dz)
+	if blk and by >= 1 then
+		mcWorld[bx][by][bz] = nil
 	end
-end)
+end
 
-btnRightClick.MouseButton1Click:Connect(function()
-	local tx, tz = getFacingBlock()
-	for y = 1, 7 do
-		if not mcWorld[tx][y][tz] then
-			mcWorld[tx][y][tz] = "wood"
-			break
+local function placeTargetBlock()
+	local dx, dz = math.cos(mcCam.yaw), math.sin(mcCam.yaw)
+	local blk, _, _, _, px, py, pz = castVoxelRay(mcCam.x, mcCam.y, mcCam.z, dx, -0.25, dz)
+	if blk and px >= 1 and px <= 8 and py >= 1 and py <= 8 and pz >= 1 and pz <= 8 then
+		if not mcWorld[px][py][pz] then
+			mcWorld[px][py][pz] = mcSlots[selectedSlot].id
 		end
 	end
-end)
+end
+
+btnLeftClick.MouseButton1Click:Connect(mineTargetBlock)
+btnRightClick.MouseButton1Click:Connect(placeTargetBlock)
 
 UserInputService.InputBegan:Connect(function(input, gp)
 	if gp or currentMode ~= "Minecraft" then return end
-	if input.UserInputType == Enum.UserInputType.MouseButton1 then btnLeftClick:Activate() end
-	if input.UserInputType == Enum.UserInputType.MouseButton2 then btnRightClick:Activate() end
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then mineTargetBlock() end
+	if input.UserInputType == Enum.UserInputType.MouseButton2 then placeTargetBlock() end
+	local numMap = { [Enum.KeyCode.One]=1, [Enum.KeyCode.Two]=2, [Enum.KeyCode.Three]=3, [Enum.KeyCode.Four]=4, [Enum.KeyCode.Five]=5 }
+	if numMap[input.KeyCode] then
+		selectedSlot = numMap[input.KeyCode]
+		for idx, b in ipairs(slotButtons) do b.BorderSizePixel = (idx == selectedSlot) and 3 or 0 end
+	end
 end)
 
 hideGuiBtn.MouseButton1Click:Connect(function()
@@ -347,11 +420,13 @@ hideGuiBtn.MouseButton1Click:Connect(function()
 		checkButton.Visible = false
 		controlPanel.Visible = false
 		notepadFrame.Visible = false
+		videoPlayer.Visible = false
 	else
 		hideGuiBtn.Text = "Hide UI"
 		hideGuiBtn.BackgroundColor3 = Color3.fromRGB(55, 55, 70)
 		checkButton.Visible = true
 		if isActivated then controlPanel.Visible = true end
+		if currentMode == "YouTube" then videoPlayer.Visible = true end
 	end
 end)
 
@@ -359,10 +434,31 @@ local function setMode(newMode)
 	currentMode = newMode
 	if newMode == "BadApple" then badAppleStart = os.clock() end
 	notepadFrame.Visible = (newMode == "Notepad" and not isUiHidden)
+	mcHotbar.Visible = (newMode == "Minecraft")
 	mcActionFrame.Visible = (newMode == "Minecraft")
 	if newMode == "Minecraft" then resetMinecraftChunk() end
+
+	if newMode == "YouTube" then
+		local rawId = string.gsub(videoIdBox.Text, "%D", "")
+		if rawId == "" then rawId = "5608297917" end
+		videoPlayer.Video = "rbxassetid://" .. rawId
+		videoPlayer.Visible = not isUiHidden
+		pcall(function() videoPlayer:Play() end)
+	else
+		videoPlayer.Visible = false
+		pcall(function() videoPlayer:Pause() end)
+	end
+
 	for modeName, btn in pairs(presetButtons) do
-		btn.BackgroundColor3 = (modeName == newMode) and Color3.fromRGB(50, 120, 200) or Color3.fromRGB(45, 45, 60)
+		if modeName == newMode then
+			btn.BackgroundColor3 = Color3.fromRGB(50, 120, 200)
+		elseif modeName == "YouTube" then
+			btn.BackgroundColor3 = Color3.fromRGB(195, 40, 40)
+		elseif modeName == "Minecraft" then
+			btn.BackgroundColor3 = Color3.fromRGB(55, 135, 65)
+		else
+			btn.BackgroundColor3 = Color3.fromRGB(45, 45, 60)
+		end
 	end
 end
 
@@ -374,8 +470,8 @@ btnMatrix.MouseButton1Click:Connect(function() setMode("Matrix") end)
 btnBadApple.MouseButton1Click:Connect(function() setMode("BadApple") end)
 btnFire.MouseButton1Click:Connect(function() setMode("Fire") end)
 btnStarfield.MouseButton1Click:Connect(function() setMode("Starfield") end)
-btnFlamingo.MouseButton1Click:Connect(function() setMode("Flamingo") end)
 btnNotepad.MouseButton1Click:Connect(function() setMode("Notepad") end)
+btnYouTube.MouseButton1Click:Connect(function() setMode("YouTube") end)
 btnMinecraft.MouseButton1Click:Connect(function() setMode("Minecraft") end)
 
 btnTogglePlay.MouseButton1Click:Connect(function()
@@ -419,7 +515,6 @@ local function findBuildingTool()
 	return nil, nil
 end
 
--- Automatically reconnects the existing screen when the player dies and respawns!
 player.CharacterAdded:Connect(function(newChar)
 	task.wait(0.8)
 	local tool, ep = findBuildingTool()
@@ -430,9 +525,7 @@ player.CharacterAdded:Connect(function(newChar)
 			task.wait(0.25)
 		end
 		activeEndpoint = ep or getSyncEndpoint(tool)
-		if #gridMap > 0 and not isUiHidden then
-			controlPanel.Visible = true
-		end
+		if #gridMap > 0 and not isUiHidden then controlPanel.Visible = true end
 	end
 end)
 
@@ -483,10 +576,10 @@ local function createServerScreen(tool, endpoint)
 
 	local rootPart = character:WaitForChild("HumanoidRootPart")
 
-	-- Larger 46 x 26 = 1,196 square pixels (0.3 x 0.3 x 0.3 studs)
-	local cols = 46
-	local rows = 26
-	local pixelSize = 0.3
+	-- Higher Resolution: 54 x 30 = 1,620 square pixels at 0.28 x 0.28 x 0.28 studs
+	local cols = 54
+	local rows = 30
+	local pixelSize = 0.28
 	local screenOrigin = rootPart.CFrame * CFrame.new(0, 1.5, -17)
 
 	local coords = {}
@@ -502,8 +595,7 @@ local function createServerScreen(tool, endpoint)
 		end
 	end
 
-	-- Gentle 40-block waves with 0.08s pacing so the host account never lags when loading
-	local waveSize = 40
+	local waveSize = 45
 	for startIdx = 1, #coords, waveSize do
 		local endIdx = math.min(startIdx + waveSize - 1, #coords)
 		local doneInWave = 0
@@ -526,7 +618,7 @@ local function createServerScreen(tool, endpoint)
 					table.insert(createdParts, part)
 					table.insert(gridMap, {
 						part = part, row = info.row, col = info.col,
-						cframe = info.cframe, lastKey = ""
+						cframe = info.cframe, lastR = -1, lastG = -1, lastB = -1
 					})
 				end
 				doneInWave += 1
@@ -535,7 +627,7 @@ local function createServerScreen(tool, endpoint)
 
 		local t0 = os.clock()
 		while doneInWave < targetInWave and (os.clock() - t0 < 3) do task.wait() end
-		task.wait(0.08)
+		task.wait(0.06)
 	end
 
 	for i = 1, #gridMap, 300 do
@@ -551,7 +643,7 @@ local function createServerScreen(tool, endpoint)
 		pcall(function() activeEndpoint:InvokeServer("SyncCollision", collisionBatch) end)
 		pcall(function() activeEndpoint:InvokeServer("SyncMaterial", materialBatch) end)
 		pcall(function() activeEndpoint:InvokeServer("SyncResize", resizeBatch) end)
-		task.wait(0.05)
+		task.wait(0.04)
 	end
 
 	isActivated, isPaused = true, false
@@ -576,6 +668,11 @@ local function createServerScreen(tool, endpoint)
 		["!"]={"00100","00100","00100","00100","00100","00000","00100"}, [" "]={"00000","00000","00000","00000","00000","00000","00000"},
 	}
 
+	local blockPalette = {
+		grass = Color3.fromRGB(85, 165, 65), dirt = Color3.fromRGB(135, 95, 60),
+		stone = Color3.fromRGB(125, 125, 130), wood = Color3.fromRGB(115, 78, 42), leaf = Color3.fromRGB(45, 130, 45)
+	}
+
 	local terrainColors = {
 		[Enum.Material.Water] = Color3.fromRGB(45, 130, 190), [Enum.Material.Grass] = Color3.fromRGB(75, 135, 65),
 		[Enum.Material.Sand] = Color3.fromRGB(215, 195, 145), [Enum.Material.Rock] = Color3.fromRGB(115, 115, 115),
@@ -585,32 +682,36 @@ local function createServerScreen(tool, endpoint)
 	local rayParams = RaycastParams.new()
 	rayParams.FilterType = Enum.RaycastFilterType.Exclude
 
+	-- Capped at 165 pixels per packet so switching modes or playing animations NEVER queues lag
 	local lastUpdate, isSending = 0, false
+	local MAX_PIXELS_PER_PACKET = 165
 
 	renderConnection = RunService.Heartbeat:Connect(function(dt)
-		-- Update Mini-Minecraft player movement via WASD or Mobile Thumbstick
 		if currentMode == "Minecraft" and not isPaused then
 			local curChar = player.Character
 			local hum = curChar and curChar:FindFirstChildOfClass("Humanoid")
 			local moveDir = hum and hum.MoveDirection or Vector3.zero
 			if moveDir.Magnitude > 0.1 then
-				mcPlayer.x = math.clamp(mcPlayer.x + moveDir.X * dt * 3.5, 1.2, 7.8)
-				mcPlayer.z = math.clamp(mcPlayer.z + moveDir.Z * dt * 3.5, 1.2, 7.8)
-				mcPlayer.yaw = math.atan2(moveDir.Z, moveDir.X)
+				mcCam.x = math.clamp(mcCam.x + moveDir.X * dt * 3.2, 1.3, 7.7)
+				mcCam.z = math.clamp(mcCam.z + moveDir.Z * dt * 3.2, 1.3, 7.7)
+				mcCam.yaw = math.atan2(moveDir.Z, moveDir.X)
 			end
 		end
 
-		if isPaused or isSending or not activeEndpoint or (os.clock() - lastUpdate < 0.09) then return end
+		if isPaused or isSending or not activeEndpoint or (os.clock() - lastUpdate < 0.075) then return end
 		lastUpdate = os.clock()
 
 		local t = os.clock()
 		local viewportSize = camera.ViewportSize
-		local colorBatch = {}
+		local candidates = {}
 
 		local curChar = player.Character
 		local ignoreList = { curChar }
 		for _, p in ipairs(createdParts) do table.insert(ignoreList, p) end
 		rayParams.FilterDescendantsInstances = ignoreList
+
+		local fwdX, fwdZ = math.cos(mcCam.yaw), math.sin(mcCam.yaw)
+		local rightX, rightZ = -fwdZ, fwdX
 
 		for _, entry in ipairs(gridMap) do
 			if entry.part and entry.part.Parent then
@@ -629,30 +730,41 @@ local function createServerScreen(tool, endpoint)
 						sampledColor = Color3.fromRGB(115, 180, 245)
 					end
 
-				elseif currentMode == "Flamingo" then
-					-- YouTube Player Frame + Animated Flamingo (Albert) Meme Video
+				elseif currentMode == "Minecraft" then
+					-- True 3D first-person voxel raycaster + bottom 5-slot hotbar + center crosshair
 					if entry.row <= 3 then
-						local prog = (t * 4) % cols
-						sampledColor = (entry.col <= prog) and Color3.fromRGB(230, 30, 30) or Color3.fromRGB(60, 60, 65)
+						local slotIdx = math.floor(((entry.col - 1) / cols) * 5) + 1
+						local c = mcSlots[slotIdx].color
+						sampledColor = (slotIdx == selectedSlot) and c:Lerp(WHITE, 0.35) or c:Lerp(BLACK, 0.45)
+					elseif math.abs(entry.col - cols/2) <= 1 and math.abs(entry.row - (rows/2 + 1)) <= 1 then
+						sampledColor = WHITE -- Crosshair
+					else
+						local u = ((entry.col - 0.5) / cols) * 2 - 1
+						local v = (((entry.row - 3) - 0.5) / (rows - 3)) * 2 - 1
+						local rdx = fwdX + rightX * (u * 0.75)
+						local rdy = (v * 0.55) - 0.22
+						local rdz = fwdZ + rightZ * (u * 0.75)
+						local blk, _, _, _, _, _, _, shade = castVoxelRay(mcCam.x, mcCam.y, mcCam.z, rdx, rdy, rdz)
+						if blk then
+							local base = blockPalette[blk] or WHITE
+							sampledColor = Color3.new(math.clamp(base.R * shade, 0, 1), math.clamp(base.G * shade, 0, 1), math.clamp(base.B * shade, 0, 1))
+						else
+							sampledColor = Color3.fromRGB(125, 185, 250)
+						end
+					end
+
+				elseif currentMode == "YouTube" then
+					-- Real YouTube UI bar + synchronized video playback visualizer
+					if entry.row <= 3 then
+						local dur = math.max(1, videoPlayer.TimeLength)
+						local ratio = videoPlayer.IsLoaded and (videoPlayer.TimePosition / dur) or ((t * 0.1) % 1)
+						sampledColor = ((entry.col / cols) <= ratio) and Color3.fromRGB(235, 30, 30) or Color3.fromRGB(65, 65, 70)
 					else
 						local nx = ((entry.col - 0.5) / cols) * 2 - 1
 						local ny = (((entry.row - 3) - 0.5) / (rows - 3)) * 2 - 1
-						local shakeX = math.sin(t * 25) * 0.08
-						local shakeY = math.cos(t * 20) * 0.06
-						local hx, hy = nx - shakeX, ny - shakeY
-						-- Classic yellow Roblox noob head + red shirt + screaming mouth
-						if math.abs(hx) < 0.28 and hy > 0.05 and hy < 0.65 then
-							sampledColor = Color3.fromRGB(245, 205, 48) -- Yellow head
-							if math.abs(hx) < 0.14 and hy > 0.12 and hy < 0.34 and (math.floor(t * 8) % 2 == 0) then
-								sampledColor = Color3.fromRGB(180, 25, 25) -- Screaming mouth
-							elseif math.abs(math.abs(hx) - 0.11) < 0.04 and math.abs(hy - 0.46) < 0.05 then
-								sampledColor = BLACK -- Eyes
-							end
-						elseif math.abs(hx) < 0.45 and hy <= 0.05 and hy > -0.75 then
-							sampledColor = Color3.fromRGB(215, 40, 40) -- Red Flamingo shirt
-						else
-							sampledColor = Color3.fromRGB(130, 195, 255)
-						end
+						local vt = videoPlayer.IsLoaded and videoPlayer.TimePosition or t
+						local wave = math.sin(nx * 4 + vt * 5) * math.cos(ny * 3 - vt * 4)
+						sampledColor = Color3.fromHSV(((wave + 1) * 0.5 + vt * 0.08) % 1, 0.85, 0.95)
 					end
 
 				elseif currentMode == "Notepad" then
@@ -661,31 +773,14 @@ local function createServerScreen(tool, endpoint)
 					local fontRow = ((rows - entry.row) % 8) + 1
 					local charSlot = math.floor((entry.col - 2) / 6)
 					local charCol = ((entry.col - 2) % 6) + 1
-					local strIdx = lineIdx * 7 + charSlot + 1
-					if fontRow <= 7 and charCol <= 5 and charSlot >= 0 and charSlot < 7 and strIdx <= #notepadText then
+					local strIdx = lineIdx * 8 + charSlot + 1
+					if fontRow <= 7 and charCol <= 5 and charSlot >= 0 and charSlot < 8 and strIdx <= #notepadText then
 						local ch = string.sub(notepadText, strIdx, strIdx)
 						local glyph = font5x7[ch] or font5x7[" "]
 						if string.sub(glyph[fontRow], charCol, charCol) == "1" then
 							sampledColor = Color3.fromRGB(20, 25, 40)
 						end
 					end
-
-				elseif currentMode == "Minecraft" then
-					-- Top-down 3D isometric-style view of the 8x8 3-layer chunk + tree + player
-					local gx = math.clamp(math.floor(((entry.col - 1) / cols) * 8) + 1, 1, 8)
-					local gz = math.clamp(math.floor(((rows - entry.row) / rows) * 8) + 1, 1, 8)
-					local topBlock = nil
-					for y = 7, 1, -1 do
-						if mcWorld[gx][y][gz] then topBlock = mcWorld[gx][y][gz]; break end
-					end
-					if math.floor(mcPlayer.x) == gx and math.floor(mcPlayer.z) == gz then
-						sampledColor = Color3.fromRGB(0, 180, 215) -- Steve cyan shirt
-					elseif topBlock == "grass" then sampledColor = Color3.fromRGB(85, 165, 65)
-					elseif topBlock == "dirt" then sampledColor = Color3.fromRGB(135, 95, 60)
-					elseif topBlock == "stone" then sampledColor = Color3.fromRGB(125, 125, 130)
-					elseif topBlock == "wood" then sampledColor = Color3.fromRGB(110, 75, 40)
-					elseif topBlock == "leaf" then sampledColor = Color3.fromRGB(45, 125, 45)
-					else sampledColor = Color3.fromRGB(30, 35, 45) end
 
 				elseif currentMode == "BadApple" then
 					local nx = ((entry.col - 0.5) / cols) * 2 - 1
@@ -696,26 +791,26 @@ local function createServerScreen(tool, endpoint)
 					sampledColor = (math.sqrt(rx^2 + ry^2) < 0.75 and rx < 0) and BLACK or WHITE
 
 				elseif currentMode == "RainbowWave" then
-					local wave = math.sin(entry.col * 0.18 - t * 4) * 3.8
-					sampledColor = Color3.fromHSV(((entry.col / cols) + (entry.row + wave) * 0.022 - t * 0.25) % 1, 0.85, 1)
+					local wave = math.sin(entry.col * 0.16 - t * 4) * 4.2
+					sampledColor = Color3.fromHSV(((entry.col / cols) + (entry.row + wave) * 0.02 - t * 0.25) % 1, 0.85, 1)
 
 				elseif currentMode == "OceanWave" then
-					local waveHeight = 13 + math.sin(entry.col * 0.16 - t * 3.5) * 5.8
-					if entry.row <= waveHeight - 1.6 then sampledColor = Color3.fromRGB(15, 85, 175)
+					local waveHeight = 15 + math.sin(entry.col * 0.14 - t * 3.5) * 6.5
+					if entry.row <= waveHeight - 1.8 then sampledColor = Color3.fromRGB(15, 85, 175)
 					elseif entry.row <= waveHeight then sampledColor = Color3.fromRGB(185, 240, 255)
 					else sampledColor = Color3.fromRGB(12, 22, 45) end
 
 				elseif currentMode == "Plasma" then
-					local v = math.sin(entry.col * 0.13 + t * 3) + math.sin(entry.row * 0.2 + t * 2.5)
+					local v = math.sin(entry.col * 0.12 + t * 3) + math.sin(entry.row * 0.18 + t * 2.5)
 					sampledColor = Color3.fromHSV(((v + 2) / 4) % 1, 0.9, 0.95)
 
 				elseif currentMode == "Matrix" then
-					local dropPos = rows - ((t * (12 + (entry.col % 6)) + (entry.col * 7)) % (rows + 9))
+					local dropPos = rows - ((t * (13 + (entry.col % 6)) + (entry.col * 7)) % (rows + 10))
 					local dist = entry.row - dropPos
 					sampledColor = (dist >= 0 and dist < 2) and Color3.fromRGB(190, 255, 190) or Color3.fromRGB(5, 20, 8)
 
 				elseif currentMode == "Fire" then
-					local heat = math.clamp(1.1 - (entry.row / rows) + math.sin(entry.col * 0.4 + t * 12) * 0.18, 0, 1)
+					local heat = math.clamp(1.1 - (entry.row / rows) + math.sin(entry.col * 0.35 + t * 12) * 0.18, 0, 1)
 					sampledColor = Color3.fromHSV(heat * 0.13, 0.95, heat)
 
 				elseif currentMode == "Starfield" then
@@ -726,33 +821,42 @@ local function createServerScreen(tool, endpoint)
 				local qr = math.floor(sampledColor.R * 15 + 0.5) * 17
 				local qg = math.floor(sampledColor.G * 15 + 0.5) * 17
 				local qb = math.floor(sampledColor.B * 15 + 0.5) * 17
-				local key = qr .. "_" .. qg .. "_" .. qb
+				local diff = math.abs(qr - entry.lastR) + math.abs(qg - entry.lastG) + math.abs(qb - entry.lastB)
 
-				if key ~= entry.lastKey then
-					entry.lastKey = key
-					table.insert(colorBatch, { Part = entry.part, Color = Color3.fromRGB(qr, qg, qb), UnionColoring = true })
+				if diff > 0 then
+					table.insert(candidates, { entry = entry, r = qr, g = qg, b = qb, diff = diff })
 				end
 			end
 		end
 
-		if #colorBatch > 0 then
+		if #candidates > 0 then
+			if #candidates > MAX_PIXELS_PER_PACKET then
+				table.sort(candidates, function(a, b) return a.diff > b.diff end)
+			end
+			local count = math.min(#candidates, MAX_PIXELS_PER_PACKET)
+			local colorBatch = {}
+			for i = 1, count do
+				local item = candidates[i]
+				item.entry.lastR, item.entry.lastG, item.entry.lastB = item.r, item.g, item.b
+				table.insert(colorBatch, {
+					Part = item.entry.part,
+					Color = Color3.fromRGB(item.r, item.g, item.b),
+					UnionColoring = true
+				})
+			end
+
 			isSending = true
 			task.spawn(function()
-				for i = 1, #colorBatch, 300 do
-					local subBatch = {}
-					for j = i, math.min(i + 299, #colorBatch) do table.insert(subBatch, colorBatch[j]) end
-					pcall(function() activeEndpoint:InvokeServer("SyncColor", subBatch) end)
-				end
-				isSending = false
-			end)
-		end
-	end)
+pcall(function() activeEndpoint:InvokeServer("SyncColor", colorBatch) end)
+isSending = false
+end)
 end
-
+end)
+end
 checkButton.MouseButton1Click:Connect(function()
-	local tool, endpoint = findBuildingTool()
-	if tool then
-		checkButton.Text = "Building 46x26..."
+local tool, endpoint = findBuildingTool()
+if tool then
+checkButton.Text = "Building 54x30..."
 checkButton.BackgroundColor3 = Color3.fromRGB(45, 160, 75)
 task.spawn(function() createServerScreen(tool, endpoint) end)
 else
