@@ -68,6 +68,35 @@ hideGuiBtn.Text = "Hide UI"
 hideGuiBtn.Parent = mainBar
 Instance.new("UICorner", hideGuiBtn).CornerRadius = UDim.new(0, 8)
 makeDraggable(checkButton, mainBar)
+
+local isActivated, isPaused, isUiHidden = false, false, false
+local hideBlocksLocal, showServerPreview = false, false
+local uiRefs = {}
+
+hideGuiBtn.MouseButton1Click:Connect(function()
+	isUiHidden = not isUiHidden
+	if isUiHidden then
+		hideGuiBtn.Text = "Show UI"
+		hideGuiBtn.BackgroundColor3 = Color3.fromRGB(50, 120, 200)
+		checkButton.Visible = false
+		if uiRefs.controlPanel then uiRefs.controlPanel.Visible = false end
+		if uiRefs.notepadFrame then uiRefs.notepadFrame.Visible = false end
+		if uiRefs.setupModal then uiRefs.setupModal.Visible = false end
+		if uiRefs.previewFrame then uiRefs.previewFrame.Visible = false end
+	else
+		hideGuiBtn.Text = "Hide UI"
+		hideGuiBtn.BackgroundColor3 = Color3.fromRGB(55, 55, 70)
+		checkButton.Visible = true
+		if isActivated and uiRefs.controlPanel then uiRefs.controlPanel.Visible = true end
+		if showServerPreview and uiRefs.previewFrame then uiRefs.previewFrame.Visible = true end
+	end
+end)
+
+checkButton.MouseButton1Click:Connect(function()
+	if uiRefs.onCheckClicked then
+		uiRefs.onCheckClicked()
+	end
+end)
 local setupModal = Instance.new("Frame")
 setupModal.Size = UDim2.new(0, 330, 0, 255)
 setupModal.Position = UDim2.new(0.5, -165, 0.5, -135)
@@ -77,6 +106,7 @@ setupModal.Visible = false
 setupModal.ZIndex = 10
 setupModal.Parent = screenGui
 Instance.new("UICorner", setupModal).CornerRadius = UDim.new(0, 10)
+uiRefs.setupModal = setupModal
 
 local setupTitle = Instance.new("TextLabel")
 setupTitle.Size = UDim2.new(1, -34, 0, 28)
@@ -167,89 +197,6 @@ local boxCols = makeInputBox("Cols", "36", UDim2.new(0, 10, 0, 164), UDim2.new(0
 local boxRows = makeInputBox("Rows", "20", UDim2.new(0, 117, 0, 164), UDim2.new(0, 95, 0, 32))
 local boxStud = makeInputBox("Studs", "0.3", UDim2.new(0, 224, 0, 164), UDim2.new(0, 96, 0, 32))
 local btnCustomBuild = makeSetupBtn("Build Custom Screen", UDim2.new(0, 10, 0, 204), UDim2.new(1, -20, 0, 38), Color3.fromRGB(125, 75, 185))
-local controlPanel = Instance.new("Frame")
-controlPanel.Size = UDim2.new(0, 340, 0, 276)
-controlPanel.Position = UDim2.new(0.5, -170, 1, -414)
-controlPanel.BackgroundColor3 = Color3.fromRGB(25, 25, 32)
-controlPanel.BorderSizePixel = 0
-controlPanel.Visible = false
-controlPanel.Parent = screenGui
-Instance.new("UICorner", controlPanel).CornerRadius = UDim.new(0, 10)
-
-local panelTitle = Instance.new("TextLabel")
-panelTitle.Size = UDim2.new(1, 0, 0, 26)
-panelTitle.BackgroundTransparency = 1
-panelTitle.Text = "Server Screen Controls (Drag)"
-panelTitle.TextColor3 = Color3.fromRGB(220, 225, 240)
-panelTitle.Font = Enum.Font.SourceSansBold
-panelTitle.TextSize = 16
-panelTitle.Parent = controlPanel
-makeDraggable(panelTitle, controlPanel)
-
-local function createPanelButton(text, size, pos, bgColor)
-	local btn = Instance.new("TextButton")
-	btn.Size = size
-	btn.Position = pos
-	btn.BackgroundColor3 = bgColor
-	btn.TextColor3 = Color3.fromRGB(255, 255, 255)
-	btn.Font = Enum.Font.SourceSansBold
-	btn.TextSize = 13
-	btn.Text = text
-	btn.Parent = controlPanel
-	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
-	return btn
-end
-
-local btnCapture = createPanelButton("Screen Capture", UDim2.new(0, 102, 0, 32), UDim2.new(0, 10, 0, 28), Color3.fromRGB(50, 120, 200))
-local btnRainbowWave = createPanelButton("Rainbow Wave", UDim2.new(0, 102, 0, 32), UDim2.new(0, 119, 0, 28), Color3.fromRGB(45, 45, 60))
-local btnOceanWave = createPanelButton("Ocean Waves", UDim2.new(0, 102, 0, 32), UDim2.new(0, 228, 0, 28), Color3.fromRGB(45, 45, 60))
-local btnPlasma = createPanelButton("Plasma", UDim2.new(0, 102, 0, 32), UDim2.new(0, 10, 0, 65), Color3.fromRGB(45, 45, 60))
-local btnMatrix = createPanelButton("Matrix Rain", UDim2.new(0, 102, 0, 32), UDim2.new(0, 119, 0, 65), Color3.fromRGB(45, 45, 60))
-local btnBadApple = createPanelButton("Bad Apple!!", UDim2.new(0, 102, 0, 32), UDim2.new(0, 228, 0, 65), Color3.fromRGB(45, 45, 60))
-local btnFire = createPanelButton("Fire Effect", UDim2.new(0, 102, 0, 32), UDim2.new(0, 10, 0, 102), Color3.fromRGB(45, 45, 60))
-local btnStarfield = createPanelButton("Starfield", UDim2.new(0, 102, 0, 32), UDim2.new(0, 119, 0, 102), Color3.fromRGB(45, 45, 60))
-local btnFlamingo = createPanelButton("Flamingo YT", UDim2.new(0, 102, 0, 32), UDim2.new(0, 228, 0, 102), Color3.fromRGB(45, 45, 60))
-local btnNotepad = createPanelButton("Notepad + KB", UDim2.new(0, 156, 0, 32), UDim2.new(0, 10, 0, 142), Color3.fromRGB(70, 90, 130))
-local btnMinecraft = createPanelButton("3D Mini-Minecraft", UDim2.new(0, 156, 0, 32), UDim2.new(0, 174, 0, 142), Color3.fromRGB(55, 135, 65))
-
-local btnHideBlocks = createPanelButton("Hide Blocks: OFF", UDim2.new(0, 156, 0, 32), UDim2.new(0, 10, 0, 180), Color3.fromRGB(80, 65, 130))
-local btnTogglePreview = createPanelButton("Server Preview: OFF", UDim2.new(0, 156, 0, 32), UDim2.new(0, 174, 0, 180), Color3.fromRGB(45, 110, 135))
-local btnTogglePlay = createPanelButton("Stop / Pause", UDim2.new(0, 320, 0, 34), UDim2.new(0, 10, 0, 220), Color3.fromRGB(185, 55, 55))
-
-local presetButtons = {
-	["Capture"] = btnCapture, ["RainbowWave"] = btnRainbowWave, ["OceanWave"] = btnOceanWave,
-	["Plasma"] = btnPlasma, ["Matrix"] = btnMatrix, ["BadApple"] = btnBadApple,
-	["Fire"] = btnFire, ["Starfield"] = btnStarfield, ["Flamingo"] = btnFlamingo,
-	["Notepad"] = btnNotepad, ["Minecraft"] = btnMinecraft,
-}
-
--- Server-Lag Mirror Preview Window (Shows actual SyncAPI frame rate & lag)
-local previewFrame = Instance.new("Frame")
-previewFrame.Size = UDim2.new(0, 210, 0, 142)
-previewFrame.Position = UDim2.new(0.03, 0, 0.12, 0)
-previewFrame.BackgroundColor3 = Color3.fromRGB(18, 20, 26)
-previewFrame.Visible = false
-previewFrame.Parent = screenGui
-Instance.new("UICorner", previewFrame).CornerRadius = UDim.new(0, 8)
-
-local previewHeader = Instance.new("TextLabel")
-previewHeader.Size = UDim2.new(1, -10, 0, 22)
-previewHeader.Position = UDim2.new(0, 6, 0, 2)
-previewHeader.BackgroundTransparency = 1
-previewHeader.Text = "Server View | Delay: 0ms"
-previewHeader.TextColor3 = Color3.fromRGB(140, 225, 170)
-previewHeader.Font = Enum.Font.SourceSansBold
-previewHeader.TextSize = 12
-previewHeader.TextXAlignment = Enum.TextXAlignment.Left
-previewHeader.Parent = previewFrame
-makeDraggable(previewHeader, previewFrame)
-
-local previewCanvas = Instance.new("Frame")
-previewCanvas.Size = UDim2.new(0, 196, 0, 110)
-previewCanvas.Position = UDim2.new(0, 7, 0, 26)
-previewCanvas.BackgroundColor3 = Color3.fromRGB(10, 10, 14)
-previewCanvas.BorderSizePixel = 0
-previewCanvas.Parent = previewFrame
 local mcActionFrame = Instance.new("Frame")
 mcActionFrame.Size = UDim2.new(0, 145, 0, 210)
 mcActionFrame.Position = UDim2.new(1, -235, 1, -295)
@@ -313,8 +260,6 @@ for i, slot in ipairs(mcSlots) do
 	end)
 end
 
-local isActivated, isPaused, isUiHidden = false, false, false
-local hideBlocksLocal, showServerPreview = false, false
 local currentMode = "Capture"
 local renderConnection = nil
 local createdParts, gridMap = {}, {}
@@ -328,6 +273,7 @@ notepadFrame.BackgroundColor3 = Color3.fromRGB(22, 24, 30)
 notepadFrame.Visible = false
 notepadFrame.Parent = screenGui
 Instance.new("UICorner", notepadFrame).CornerRadius = UDim.new(0, 8)
+uiRefs.notepadFrame = notepadFrame
 
 local noteTitle = Instance.new("TextLabel")
 noteTitle.Size = UDim2.new(1, -60, 0, 26)
@@ -508,7 +454,6 @@ UserInputService.InputEnded:Connect(function(input)
 	if input.KeyCode == Enum.KeyCode.Down then lookingDown = false end
 end)
 
--- Hide blocks locally (LocalTransparencyModifier = 1) to eliminate host 3D rendering lag
 local function applyLocalVisibility()
 	local mod = hideBlocksLocal and 1 or 0
 	for _, entry in ipairs(gridMap) do
@@ -523,7 +468,6 @@ btnHideBlocks.MouseButton1Click:Connect(function()
 	btnHideBlocks.Text = hideBlocksLocal and "Hide Blocks: ON" or "Hide Blocks: OFF"
 	btnHideBlocks.BackgroundColor3 = hideBlocksLocal and Color3.fromRGB(45, 160, 85) or Color3.fromRGB(80, 65, 130)
 	applyLocalVisibility()
-	-- Automatically open the Server Mirror Preview when blocks are hidden locally
 	if hideBlocksLocal and not showServerPreview then
 		showServerPreview = true
 		btnTogglePreview.Text = "Server Preview: ON"
@@ -537,25 +481,6 @@ btnTogglePreview.MouseButton1Click:Connect(function()
 	btnTogglePreview.Text = showServerPreview and "Server Preview: ON" or "Server Preview: OFF"
 	btnTogglePreview.BackgroundColor3 = showServerPreview and Color3.fromRGB(50, 120, 200) or Color3.fromRGB(45, 110, 135)
 	previewFrame.Visible = (showServerPreview and not isUiHidden)
-end)
-
-hideGuiBtn.MouseButton1Click:Connect(function()
-	isUiHidden = not isUiHidden
-	if isUiHidden then
-		hideGuiBtn.Text = "Show UI"
-		hideGuiBtn.BackgroundColor3 = Color3.fromRGB(50, 120, 200)
-		checkButton.Visible = false
-		controlPanel.Visible = false
-		notepadFrame.Visible = false
-		setupModal.Visible = false
-		previewFrame.Visible = false
-	else
-		hideGuiBtn.Text = "Hide UI"
-		hideGuiBtn.BackgroundColor3 = Color3.fromRGB(55, 55, 70)
-		checkButton.Visible = true
-		if isActivated then controlPanel.Visible = true end
-		if showServerPreview then previewFrame.Visible = true end
-	end
 end)
 
 local function setMode(newMode)
@@ -656,6 +581,128 @@ local function benchmarkAndAutoSelect(tool, endpoint)
 	else return 24, 14, 0.45, ms end
 end
 
+local function startRenderLoop(cols, rows)
+	local BLACK, WHITE = Color3.fromRGB(12, 12, 14), Color3.fromRGB(248, 248, 250)
+	local font5x7 = {
+		["A"]={"01110","10001","10001","11111","10001","10001","10001"}, ["B"]={"11110","10001","10001","11110","10001","10001","11110"},
+		["C"]={"01111","10000","10000","10000","10000","10000","01111"}, ["D"]={"11110","10001","10001","10001","10001","10001","11110"},
+		["E"]={"11111","10000","10000","11110","10000","10000","11111"}, ["F"]={"11111","10000","10000","11110","10000","10000","10000"},
+		["G"]={"01111","10000","10000","10111","10001","10001","01111"}, ["H"]={"10001","10001","10001","11111","10001","10001","10001"},
+		["I"]={"11111","00100","00100","00100","00100","00100","11111"}, ["J"]={"00111","00010","00010","00010","10010","10010","01100"},
+		["K"]={"10001","10010","10100","11000","10100","10010","10001"}, ["L"]={"10000","10000","10000","10000","10000","10000","11111"},
+		["M"]={"10001","11011","10101","10001","10001","10001","10001"}, ["N"]={"10001","11001","10101","10011","10001","10001","10001"},
+		["O"]={"01110","10001","10001","10001","10001","10001","01110"}, ["P"]={"11110","10001","10001","11110","10000","10000","10000"},
+		["Q"]={"01110","10001","10001","10001","10101","10010","01101"}, ["R"]={"11110","10001","10001","11110","10100","10010","10001"},
+		["S"]={"01111","10000","10000","01110","00001","00001","11110"}, ["T"]={"11111","00100","00100","00100","00100","00100","00100"},
+		["U"]={"10001","10001","10001","10001","10001","10001","01110"}, ["V"]={"10001","10001","10001","10001","10001","01010","00100"},
+		["W"]={"10001","10001","10001","10001","10101","11011","10001"}, ["X"]={"10001","10001","01010","00100","01010","10001","10001"},
+		["Y"]={"10001","10001","01010","00100","00100","00100","00100"}, ["Z"]={"11111","00001","00010","00100","01000","10000","11111"},
+		["!"]={"00100","00100","00100","00100","00100","00000","00100"}, [" "]={"00000","00000","00000","00000","00000","00000","00000"},
+	}
+
+	local blockPalette = {
+		grass = Color3.fromRGB(85, 165, 65), dirt = Color3.fromRGB(135, 95, 60),
+		stone = Color3.fromRGB(125, 125, 130), wood = Color3.fromRGB(110, 75, 40), leaf = Color3.fromRGB(45, 135, 45),
+	}
+
+	local rayParams = RaycastParams.new()
+	rayParams.FilterType = Enum.RaycastFilterType.Exclude
+	local lastUpdate, inFlight = 0, 0
+	local MAX_UPDATES_PER_TICK = 120
+
+	renderConnection = RunService.Heartbeat:Connect(function(dt)
+		if currentMode == "Minecraft" and not isPaused then
+			if lookingUp then mcCam.pitch = math.clamp(mcCam.pitch + dt * 1.1, -1.1, 1.1) end
+			if lookingDown then mcCam.pitch = math.clamp(mcCam.pitch - dt * 1.1, -1.1, 1.1) end
+
+			local curChar = player.Character
+			local hum = curChar and curChar:FindFirstChildOfClass("Humanoid")
+			local moveDir = hum and hum.MoveDirection or Vector3.zero
+			if moveDir.Magnitude > 0.1 then
+				local camLook = camera.CFrame.LookVector
+				local camRight = camera.CFrame.RightVector
+				local flatFwd = Vector3.new(camLook.X, 0, camLook.Z).Unit
+				local flatRight = Vector3.new(camRight.X, 0, camRight.Z).Unit
+				mcCam.yaw += moveDir:Dot(flatRight) * dt * 1.35
+				local walkSpeed = moveDir:Dot(flatFwd) * dt * 2.8
+				mcCam.x = math.clamp(mcCam.x + math.cos(mcCam.yaw) * walkSpeed, 1.2, 7.8)
+				mcCam.z = math.clamp(mcCam.z + math.sin(mcCam.yaw) * walkSpeed, 1.2, 7.8)
+			end
+
+			mcCam.vy -= 18 * dt
+			mcCam.y += mcCam.vy * dt
+			local gx, gz = math.clamp(math.floor(mcCam.x), 1, 8), math.clamp(math.floor(mcCam.z), 1, 8)
+			local groundY = PLAYER_EYE_HEIGHT
+			for y = 8, 1, -1 do
+				if getBlock(gx, y, gz) then groundY = y + PLAYER_EYE_HEIGHT; break end
+			end
+			if mcCam.y <= groundY then mcCam.y = groundY; mcCam.vy = 0; mcCam.grounded = true end
+		end
+
+		if isPaused or inFlight > 0 or not activeEndpoint or (os.clock() - lastUpdate < 0.045) then return end
+		lastUpdate = os.clock()
+
+		local t = os.clock()
+		local vp = camera.ViewportSize
+		local candidates = {}
+		local ignoreList = { player.Character }
+		for _, p in ipairs(createdParts) do table.insert(ignoreList, p) end
+		rayParams.FilterDescendantsInstances = ignoreList
+
+		local fwdX, fwdY, fwdZ = getLookVector()
+		local rightX, rightZ = -math.sin(mcCam.yaw), math.cos(mcCam.yaw)
+		local midCol, midRow = math.floor(cols / 2), math.floor(rows / 2)
+
+		for _, entry in ipairs(gridMap) do
+			if entry.part and entry.part.Parent then
+				local c, r = entry.col, entry.row
+				local colOut = BLACK
+
+				if currentMode == "Capture" then
+					local ray = camera:ViewportPointToRay(entry.sxNorm * vp.X, entry.syNorm * vp.Y)
+					local hit = workspace:Raycast(ray.Origin, ray.Direction * 350, rayParams)
+					colOut = (hit and hit.Instance) and hit.Instance.Color or Color3.fromRGB(115, 180, 245)
+				elseif currentMode == "Minecraft" then
+					local blk, _, _, _, _, _, _, shade = castVoxelRay(mcCam.x, mcCam.y, mcCam.z, fwdX + rightX * entry.u, fwdY + entry.v, fwdZ + rightZ * entry.u)
+					if blk then
+						local bc = blockPalette[blk]
+						colOut = Color3.new(math.min(1, bc.R * shade), math.min(1, bc.G * shade), math.min(1, bc.B * shade))
+					else
+						colOut = Color3.fromRGB(120, 185, 250)
+					end
+					if c == midCol and r == midRow then colOut = WHITE end
+				elseif currentMode == "Flamingo" then
+					if r <= math.max(1, math.floor(rows * 0.1)) then
+						colOut = (c <= ((t * 5) % cols)) and Color3.fromRGB(230, 30, 30) or Color3.fromRGB(60, 60, 65)
+					else
+						local nx = ((c / cols) * 2 - 1) - math.sin(t * 20) * 0.06
+						local ny = ((r / rows) * 2 - 1) - math.cos(t * 16) * 0.05
+						if math.abs(nx) < 0.28 and ny > 0.05 and ny < 0.65 then
+							colOut = Color3.fromRGB(245, 205, 48)
+							if math.abs(nx) < 0.14 and ny > 0.12 and ny < 0.34 and (math.floor(t * 8) % 2 == 0) then colOut = Color3.fromRGB(185, 25, 25)
+							elseif math.abs(math.abs(nx) - 0.1) < 0.04 and math.abs(ny - 0.46) < 0.05 then colOut = BLACK end
+						elseif math.abs(nx) < 0.44 and ny <= 0.05 and ny > -0.75 then colOut = Color3.fromRGB(215, 40, 40)
+						else colOut = Color3.fromRGB(130, 195, 255) end
+					end
+				elseif currentMode == "Notepad" then
+					colOut = Color3.fromRGB(245, 247, 252)
+					local lineIdx = math.floor((rows - r) / 8)
+					local fontRow = ((rows - r) % 8) + 1
+					local charSlot = math.floor((c - 2) / 6)
+					local charCol = ((c - 2) % 6) + 1
+					local charsPerLine = math.max(1, math.floor((cols - 2) / 6))
+					local strIdx = lineIdx * charsPerLine + charSlot + 1
+					if fontRow <= 7 and charCol <= 5 and charSlot >= 0 and charSlot < charsPerLine and strIdx <= #notepadText then
+						local glyph = font5x7[string.sub(notepadText, strIdx, strIdx)] or font5x7[" "]
+						if string.sub(glyph[fontRow], charCol, charCol) == "1" then colOut = Color3.fromRGB(20, 25, 40) end
+					end
+				elseif currentMode == "BadApple" then
+					local nx, ny = (c / cols) * 2 - 1, (r / rows) * 2 - 1
+					local ang = (t - badAppleStart) * 3
+					local rx, ry = nx * math.cos(ang) - ny * math.sin(ang), nx * math.sin(ang) + ny * math.cos(ang)
+					colOut = (math.sqrt(rx^2 + ry^2) < 0.75 and rx < 0) and BLACK or WHITE
+				elseif currentMode == "RainbowWave" then
+					colOut = Color3.fromHSV(((c / cols) + (r / rows) * 0.5 - t * 0.35) % 1, 0.85, 1)
 local function buildCustomServerScreen(cols, rows, pixelSize)
 	setupModal.Visible = false
 	if renderConnection then renderConnection:Disconnect(); renderConnection = nil end
@@ -693,7 +740,6 @@ local function buildCustomServerScreen(cols, rows, pixelSize)
 			local yOffset = (r - 0.5) * pixelSize
 			local zJitter = ((r + c) % 2 == 0) and 0.002 or 0
 
-			-- Create matching mirror pixel in Server Preview UI
 			local prevPx = Instance.new("Frame")
 			prevPx.BorderSizePixel = 0
 			prevPx.Size = UDim2.new(1 / cols, 0, 1 / rows, 0)
@@ -745,7 +791,6 @@ local function buildCustomServerScreen(cols, rows, pixelSize)
 		local t0 = os.clock()
 		while doneInWave < targetInWave and (os.clock() - t0 < 2.5) do task.wait() end
 	end
-
 	for i = 1, #gridMap, 350 do
 		local resizeBatch, anchorBatch, collisionBatch, materialBatch = {}, {}, {}, {}
 		for j = i, math.min(i + 349, #gridMap) do
@@ -766,132 +811,7 @@ local function buildCustomServerScreen(cols, rows, pixelSize)
 	btnTogglePlay.Text = "Stop / Pause"
 	btnTogglePlay.BackgroundColor3 = Color3.fromRGB(185, 55, 55)
 	if not isUiHidden then controlPanel.Visible = true end
-
-	local BLACK, WHITE = Color3.fromRGB(12, 12, 14), Color3.fromRGB(248, 248, 250)
-	local font5x7 = {
-		["A"]={"01110","10001","10001","11111","10001","10001","10001"}, ["B"]={"11110","10001","10001","11110","10001","10001","11110"},
-		["C"]={"01111","10000","10000","10000","10000","10000","01111"}, ["D"]={"11110","10001","10001","10001","10001","10001","11110"},
-		["E"]={"11111","10000","10000","11110","10000","10000","11111"}, ["F"]={"11111","10000","10000","11110","10000","10000","10000"},
-		["G"]={"01111","10000","10000","10111","10001","10001","01111"}, ["H"]={"10001","10001","10001","11111","10001","10001","10001"},
-		["I"]={"11111","00100","00100","00100","00100","00100","11111"}, ["J"]={"00111","00010","00010","00010","10010","10010","01100"},
-		["K"]={"10001","10010","10100","11000","10100","10010","10001"}, ["L"]={"10000","10000","10000","10000","10000","10000","11111"},
-		["M"]={"10001","11011","10101","10001","10001","10001","10001"}, ["N"]={"10001","11001","10101","10011","10001","10001","10001"},
-		["O"]={"01110","10001","10001","10001","10001","10001","01110"}, ["P"]={"11110","10001","10001","11110","10000","10000","10000"},
-		["Q"]={"01110","10001","10001","10001","10101","10010","01101"}, ["R"]={"11110","10001","10001","11110","10100","10010","10001"},
-		["S"]={"01111","10000","10000","01110","00001","00001","11110"}, ["T"]={"11111","00100","00100","00100","00100","00100","00100"},
-		["U"]={"10001","10001","10001","10001","10001","10001","01110"}, ["V"]={"10001","10001","10001","10001","10001","01010","00100"},
-		["W"]={"10001","10001","10001","10001","10101","11011","10001"}, ["X"]={"10001","10001","01010","00100","01010","10001","10001"},
-		["Y"]={"10001","10001","01010","00100","00100","00100","00100"}, ["Z"]={"11111","00001","00010","00100","01000","10000","11111"},
-		["!"]={"00100","00100","00100","00100","00100","00000","00100"}, [" "]={"00000","00000","00000","00000","00000","00000","00000"},
-	}
-
-	local blockPalette = {
-		grass = Color3.fromRGB(85, 165, 65), dirt = Color3.fromRGB(135, 95, 60),
-		stone = Color3.fromRGB(125, 125, 130), wood = Color3.fromRGB(110, 75, 40), leaf = Color3.fromRGB(45, 135, 45),
-	}
-
-	local rayParams = RaycastParams.new()
-	rayParams.FilterType = Enum.RaycastFilterType.Exclude
-	local lastUpdate, inFlight = 0, 0
-	local MAX_UPDATES_PER_TICK = 120
-
-	renderConnection = RunService.Heartbeat:Connect(function(dt)
-		if currentMode == "Minecraft" and not isPaused then
-			if lookingUp then mcCam.pitch = math.clamp(mcCam.pitch + dt * 1.1, -1.1, 1.1) end
-			if lookingDown then mcCam.pitch = math.clamp(mcCam.pitch - dt * 1.1, -1.1, 1.1) end
-
-			local curChar = player.Character
-			local hum = curChar and curChar:FindFirstChildOfClass("Humanoid")
-			local moveDir = hum and hum.MoveDirection or Vector3.zero
-			if moveDir.Magnitude > 0.1 then
-				local camLook = camera.CFrame.LookVector
-				local camRight = camera.CFrame.RightVector
-				elseif currentMode == "Notepad" then
-					colOut = Color3.fromRGB(245, 247, 252)
-					local lineIdx = math.floor((activeRows - r) / 8)
-					local fontRow = ((activeRows - r) % 8) + 1
-					local charSlot = math.floor((c - 2) / 6)
-					local charCol = ((c - 2) % 6) + 1
-					local charsPerLine = math.max(1, math.floor((activeCols - 2) / 6))
-					local strIdx = lineIdx * charsPerLine + charSlot + 1
-					if fontRow <= 7 and charCol <= 5 and charSlot >= 0 and charSlot < charsPerLine and strIdx <= #notepadText then
-						local glyph = font5x7[string.sub(notepadText, strIdx, strIdx)] or font5x7[" "]
-						if string.sub(glyph[fontRow], charCol, charCol) == "1" then colOut = Color3.fromRGB(20, 25, 40) end
-					end
-
-				elseif currentMode == "BadApple" then
-					local nx, ny = (c / activeCols) * 2 - 1, (r / activeRows) * 2 - 1
-					local ang = (t - badAppleStart) * 3
-					local rx, ry = nx * math.cos(ang) - ny * math.sin(ang), nx * math.sin(ang) + ny * math.cos(ang)
-					colOut = (math.sqrt(rx^2 + ry^2) < 0.75 and rx < 0) and BLACK or WHITE
-
-				elseif currentMode == "RainbowWave" then
-					colOut = Color3.fromHSV(((c / activeCols) + (r / activeRows) * 0.5 - t * 0.35) % 1, 0.85, 1)
-
-				elseif currentMode == "OceanWave" then
-					local wh = (activeRows * 0.5) + math.sin((c / activeCols) * 8 - t * 4) * (activeRows * 0.22)
-					colOut = (r <= wh) and Color3.fromRGB(20, 105, 195) or Color3.fromRGB(12, 22, 45)
-
-				elseif currentMode == "Plasma" then
-					local v = math.sin((c / activeCols) * 6 + t * 3) + math.sin((r / activeRows) * 5 + t * 2.5)
-					colOut = Color3.fromHSV(((v + 2) / 4) % 1, 0.9, 0.95)
-
-				elseif currentMode == "Matrix" then
-					local drop = activeRows - ((t * 10 + c * 5) % (activeRows + 6))
-					colOut = (r >= drop and r < drop + 2.5) and Color3.fromRGB(40, 240, 90) or Color3.fromRGB(5, 18, 8)
-
-				elseif currentMode == "Fire" then
-					local heat = math.clamp(1.1 - (r / activeRows) + math.sin((c / activeCols) * 16 + t * 14) * 0.18, 0, 1)
-					colOut = Color3.fromHSV(heat * 0.13, 0.95, heat)
-
-				elseif currentMode == "Starfield" then
-					local sx = (c + math.floor(t * (3 + (r % 3)))) % activeCols
-					colOut = ((sx * 19 + r * 37) % 47 == 0) and WHITE or Color3.fromRGB(8, 10, 18)
-				end
-
-				local qr = math.floor(colOut.R * 8 + 0.5) * 32
-				local qg = math.floor(colOut.G * 8 + 0.5) * 32
-				local qb = math.floor(colOut.B * 8 + 0.5) * 32
-				local diff = math.abs(qr - entry.lastR) + math.abs(qg - entry.lastG) + math.abs(qb - entry.lastB)
-
-				if diff > 0 then
-					table.insert(candidates, { entry = entry, r = qr, g = qg, b = qb, diff = diff })
-				end
-			end
-		end
-		if #candidates > 0 then
-			if #candidates > MAX_UPDATES_PER_TICK then
-				table.sort(candidates, function(a, b) return a.diff > b.diff end)
-			end
-			local sendCount = math.min(#candidates, MAX_UPDATES_PER_TICK)
-			local colorBatch = {}
-			local appliedItems = {}
-			for i = 1, sendCount do
-				local item = candidates[i]
-				local finalCol = Color3.fromRGB(math.min(255, item.r), math.min(255, item.g), math.min(255, item.b))
-				item.entry.lastR, item.entry.lastG, item.entry.lastB = item.r, item.g, item.b
-				table.insert(colorBatch, { Part = item.entry.part, Color = finalCol, UnionColoring = true })
-				table.insert(appliedItems, { entry = item.entry, color = finalCol })
-			end
-
-			inFlight += 1
-			local sendStart = os.clock()
-			task.spawn(function()
-				pcall(function() activeEndpoint:InvokeServer("SyncColor", colorBatch) end)
-				local roundTripMs = math.floor((os.clock() - sendStart) * 1000)
-
-				if showServerPreview then
-					previewHeader.Text = "Server View | Delay: " .. roundTripMs .. "ms"
-					for _, app in ipairs(appliedItems) do
-						if app.entry.preview then
-							app.entry.preview.BackgroundColor3 = app.color
-						end
-					end
-				end
-				inFlight = math.max(0, inFlight - 1)
-			end)
-		end
-	end)
+	startRenderLoop(cols, rows)
 end
 
 btnAutoBuild.MouseButton1Click:Connect(function()
@@ -912,7 +832,7 @@ btnCustomBuild.MouseButton1Click:Connect(function()
 	task.spawn(function() buildCustomServerScreen(c, r, s) end)
 end)
 
-checkButton.MouseButton1Click:Connect(function()
+uiRefs.onCheckClicked = function()
 	local tool, endpoint = findBuildingTool()
 	if tool then
 		checkButton.Text = "Testing Lag..."
@@ -937,4 +857,4 @@ checkButton.MouseButton1Click:Connect(function()
 		checkButton.Text = "Check Inventory"
 		checkButton.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
 	end
-end)
+end
