@@ -177,14 +177,13 @@ controlPanel.Position = UDim2.new(0.5, -170, 1, -376)
 controlPanel.BackgroundColor3 = Color3.fromRGB(25, 25, 32)
 controlPanel.BorderSizePixel = 0
 controlPanel.Visible = false
-controlPanel.Parent = screenGui
-Instance.new("UICorner", controlPanel).CornerRadius = UDim.new(0, 10)
+local presetButtons = {
+	["Capture"] = btnCapture, ["RainbowWave"] = btnRainbowWave, ["OceanWave"] = btnOceanWave,
+	["Plasma"] = btnPlasma, ["Matrix"] = btnMatrix, ["BadApple"] = btnBadApple,
+	["Fire"] = btnFire, ["Starfield"] = btnStarfield, ["Flamingo"] = btnFlamingo,
+	["Notepad"] = btnNotepad, ["Minecraft"] = btnMinecraft,
+}
 
-local panelTitle = Instance.new("TextLabel")
-panelTitle.Size = UDim2.new(1, 0, 0, 26)
-panelTitle.BackgroundTransparency = 1
-panelTitle.Text = "Server Screen Controls (Drag)"
-panelTitle.TextColor3 = Color3.fromRGB(220, 225, 240)
 panelTitle.Font = Enum.Font.SourceSansBold
 panelTitle.TextSize = 16
 panelTitle.Parent = controlPanel
@@ -879,31 +878,36 @@ btnCustomBuild.MouseButton1Click:Connect(function()
 36), 16, 80)
 local r = math.clamp(math.floor(tonumber(boxRows.Text) or 20), 10, 50)
 local s = math.clamp(tonumber(boxStud.Text) or 0.3, 0.05, 3.0)
-task.spawn(function() buildCustomServerScreen(c, r, s) end)
+btnCustomBuild.MouseButton1Click:Connect(function()
+	local c = math.clamp(math.floor(tonumber(boxCols.Text) or 36), 16, 80)
+	local r = math.clamp(math.floor(tonumber(boxRows.Text) or 20), 10, 50)
+	local s = math.clamp(tonumber(boxStud.Text) or 0.3, 0.05, 3.0)
+	task.spawn(function() buildCustomServerScreen(c, r, s) end)
 end)
+
 checkButton.MouseButton1Click:Connect(function()
-local tool, endpoint = findBuildingTool()
-if tool then
-checkButton.Text = "Testing Lag..."
-checkButton.BackgroundColor3 = Color3.fromRGB(45, 160, 75)
-setupModal.Visible = true
-pingLabel.Text = "Testing server SyncAPI speed..."
-task.spawn(function()
-local autoC, autoR, autoS, ms = benchmarkAndAutoSelect(tool, endpoint)
-boxCols.Text = tostring(autoC)
-boxRows.Text = tostring(autoR)
-boxStud.Text = tostring(autoS)
-pingLabel.Text = "Ping: " .. ms .. "ms -> Recommended: " .. autoC .. "x" .. autoR .. " (" .. autoS .. " stud)"
-btnAutoBuild.Text = "Build Auto (" .. autoC .. "x" .. autoR .. " @ " .. autoS .. " stud)"
-checkButton.Text = "Check Inventory"
-checkButton.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
-end)
-else
-isActivated, controlPanel.Visible, setupModal.Visible = false, false, false
-checkButton.Text = "No SyncAPI Tool Found"
-checkButton.BackgroundColor3 = Color3.fromRGB(170, 50, 50)
-task.wait(2)
-checkButton.Text = "Check Inventory"
-checkButton.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
-end
+	local tool, endpoint = findBuildingTool()
+	if tool then
+		checkButton.Text = "Testing Lag..."
+		checkButton.BackgroundColor3 = Color3.fromRGB(45, 160, 75)
+		setupModal.Visible = true
+		pingLabel.Text = "Testing server SyncAPI speed..."
+		task.spawn(function()
+			local autoC, autoR, autoS, ms = benchmarkAndAutoSelect(tool, endpoint)
+			boxCols.Text = tostring(autoC)
+			boxRows.Text = tostring(autoR)
+			boxStud.Text = tostring(autoS)
+			pingLabel.Text = "Ping: " .. ms .. "ms -> Recommended: " .. autoC .. "x" .. autoR .. " (" .. autoS .. " stud)"
+			btnAutoBuild.Text = "Build Auto (" .. autoC .. "x" .. autoR .. " @ " .. autoS .. " stud)"
+			checkButton.Text = "Check Inventory"
+			checkButton.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+		end)
+	else
+		isActivated, controlPanel.Visible, setupModal.Visible = false, false, false
+		checkButton.Text = "No SyncAPI Tool Found"
+		checkButton.BackgroundColor3 = Color3.fromRGB(170, 50, 50)
+		task.wait(2)
+		checkButton.Text = "Check Inventory"
+		checkButton.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+	end
 end)
