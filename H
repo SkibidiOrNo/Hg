@@ -124,25 +124,9 @@ local btnRainbowWave = createPanelButton("Rainbow Wave", UDim2.new(0, 102, 0, 34
 local btnOceanWave = createPanelButton("Ocean Waves", UDim2.new(0, 102, 0, 34), UDim2.new(0, 228, 0, 30), Color3.fromRGB(45, 45, 60))
 local btnPlasma = createPanelButton("Plasma", UDim2.new(0, 102, 0, 34), UDim2.new(0, 10, 0, 70), Color3.fromRGB(45, 45, 60))
 local btnMatrix = createPanelButton("Matrix Rain", UDim2.new(0, 102, 0, 34), UDim2.new(0, 119, 0, 70), Color3.fromRGB(45, 45, 60))
-local btnTogglePlay = createPanelButton("Stop / Pause", UDim2.new(0, 102, 0, 34), UDim2.new(0, 228, 0, 70), Color3.fromRGB(185, 55, 55))
+local btnBadApple = createPanelButton("Bad Apple!!", UDim2.new(0, 102, 0, 34), UDim2.new(0, 228, 0, 70), Color3.fromRGB(45, 45, 60))
 
--- Website URL Input & Load Button
-local urlBox = Instance.new("TextBox")
-urlBox.Size = UDim2.new(0, 211, 0, 34)
-urlBox.Position = UDim2.new(0, 10, 0, 112)
-urlBox.BackgroundColor3 = Color3.fromRGB(18, 18, 24)
-urlBox.TextColor3 = Color3.fromRGB(235, 240, 255)
-urlBox.PlaceholderText = "https://example.com"
-urlBox.Text = "https://example.com"
-urlBox.Font = Enum.Font.SourceSans
-urlBox.TextSize = 14
-urlBox.ClearTextOnFocus = false
-urlBox.Parent = controlPanel
-local urlCorner = Instance.new("UICorner")
-urlCorner.CornerRadius = UDim.new(0, 6)
-urlCorner.Parent = urlBox
-
-local btnWebsite = createPanelButton("Website View", UDim2.new(0, 102, 0, 34), UDim2.new(0, 228, 0, 112), Color3.fromRGB(45, 45, 60))
+local btnTogglePlay = createPanelButton("Stop / Pause", UDim2.new(0, 320, 0, 34), UDim2.new(0, 10, 0, 112), Color3.fromRGB(185, 55, 55))
 
 local presetButtons = {
 	["Capture"] = btnCapture,
@@ -150,14 +134,13 @@ local presetButtons = {
 	["OceanWave"] = btnOceanWave,
 	["Plasma"] = btnPlasma,
 	["Matrix"] = btnMatrix,
-	["Website"] = btnWebsite,
+	["BadApple"] = btnBadApple,
 }
 
 local isActivated, isPaused, isUiHidden = false, false, false
 local currentMode = "Capture"
 local renderConnection = nil
 local createdParts, gridMap = {}, {}
-local webTitleText = "EXAMPLE DOMAIN - NO DATA LOADED"
 
 hideGuiBtn.MouseButton1Click:Connect(function()
 	isUiHidden = not isUiHidden
@@ -186,40 +169,15 @@ btnRainbowWave.MouseButton1Click:Connect(function() setMode("RainbowWave") end)
 btnOceanWave.MouseButton1Click:Connect(function() setMode("OceanWave") end)
 btnPlasma.MouseButton1Click:Connect(function() setMode("Plasma") end)
 btnMatrix.MouseButton1Click:Connect(function() setMode("Matrix") end)
+btnBadApple.MouseButton1Click:Connect(function() setMode("BadApple") end)
 
 btnTogglePlay.MouseButton1Click:Connect(function()
 	isPaused = not isPaused
 	btnTogglePlay.Text = isPaused and "Reactivate" or "Stop / Pause"
 	btnTogglePlay.BackgroundColor3 = isPaused and Color3.fromRGB(45, 160, 75) or Color3.fromRGB(185, 55, 55)
 end)
--- Fetch real website text when Website View is clicked
-btnWebsite.MouseButton1Click:Connect(function()
-	setMode("Website")
-	local targetUrl = urlBox.Text
-	if targetUrl == "" then return end
-	if not string.find(targetUrl, "^https?://") then
-		targetUrl = "https://" .. targetUrl
-	end
-	webTitleText = "LOADING " .. string.upper(targetUrl) .. "..."
-	task.spawn(function()
-		local ok, body = pcall(function()
-			return game:HttpGet(targetUrl)
-		end)
-		if ok and type(body) == "string" and #body > 0 then
-			local title = string.match(body, "<title>(.-)</title>") or ""
-			local stripped = string.gsub(body, "<[^>]+>", " ")
-			stripped = string.gsub(stripped, "%s+", " ")
-			local combined = (title ~= "" and (title .. "  |  ") or "") .. string.sub(stripped, 1, 140)
-			webTitleText = string.upper(combined)
-		else
-			webTitleText = "SITE BLOCKED OR HTTP DISABLED: " .. string.upper(targetUrl)
-		end
-	end)
-end)
-
 local targetKeywords = { "f3x", "btools", "fork", "fork3x", "forkf3x", "building tools" }
 
--- Accesses F3X/Fork3X directly in Backpack OR Character WITHOUT equipping it
 local function findBuildingToolAndEndpoint()
 	local containers = { player:FindFirstChild("Backpack"), player.Character }
 	for _, container in ipairs(containers) do
@@ -269,11 +227,9 @@ local function createF3XScreen(tool, endpoint)
 	end
 	gridMap = {}
 
-	-- Notice: NO EquipTool call! Works straight from your Backpack!
 	local character = player.Character or player.CharacterAdded:Wait()
 	local rootPart = character:WaitForChild("HumanoidRootPart")
 
-	-- Crisp 40 x 24 = 960 blocks at 0.35 x 0.35 x 0.35 studs (reliable & zero dropped blocks)
 	local cols = 40
 	local rows = 24
 	local pixelSize = 0.35
@@ -293,7 +249,6 @@ local function createF3XScreen(tool, endpoint)
 		end
 	end
 
-	-- Spawn in steady, rate-limit-safe waves of 50 blocks with automatic retry
 	local waveSize = 50
 	for startIdx = 1, #coords, waveSize do
 		local endIdx = math.min(startIdx + waveSize - 1, #coords)
@@ -334,7 +289,6 @@ local function createF3XScreen(tool, endpoint)
 		task.wait(0.05)
 	end
 
-	-- Snap all blocks into exact 0.35 x 0.35 x 0.35 cubes in batches of 250
 	for i = 1, #gridMap, 250 do
 		local resizeBatch, anchorBatch, collisionBatch, materialBatch = {}, {}, {}, {}
 		for j = i, math.min(i + 249, #gridMap) do
@@ -354,52 +308,6 @@ local function createF3XScreen(tool, endpoint)
 	btnTogglePlay.Text = "Stop / Pause"
 	btnTogglePlay.BackgroundColor3 = Color3.fromRGB(185, 55, 55)
 	if not isUiHidden then controlPanel.Visible = true end
-	-- Compact 5x7 pixel font for rendering real website titles/text on the F3X screen
-	local font5x7 = {
-		["A"]={"01110","10001","10001","11111","10001","10001","10001"},
-		["B"]={"11110","10001","10001","11110","10001","10001","11110"},
-		["C"]={"01111","10000","10000","10000","10000","10000","01111"},
-		["D"]={"11110","10001","10001","10001","10001","10001","11110"},
-		["E"]={"11111","10000","10000","11110","10000","10000","11111"},
-		["F"]={"11111","10000","10000","11110","10000","10000","10000"},
-		["G"]={"01111","10000","10000","10111","10001","10001","01111"},
-		["H"]={"10001","10001","10001","11111","10001","10001","10001"},
-		["I"]={"11111","00100","00100","00100","00100","00100","11111"},
-		["J"]={"00111","00010","00010","00010","10010","10010","01100"},
-		["K"]={"10001","10010","10100","11000","10100","10010","10001"},
-		["L"]={"10000","10000","10000","10000","10000","10000","11111"},
-		["M"]={"10001","11011","10101","10001","10001","10001","10001"},
-		["N"]={"10001","11001","10101","10011","10001","10001","10001"},
-		["O"]={"01110","10001","10001","10001","10001","10001","01110"},
-		["P"]={"11110","10001","10001","11110","10000","10000","10000"},
-		["Q"]={"01110","10001","10001","10001","10101","10010","01101"},
-		["R"]={"11110","10001","10001","11110","10100","10010","10001"},
-		["S"]={"01111","10000","10000","01110","00001","00001","11110"},
-		["T"]={"11111","00100","00100","00100","00100","00100","00100"},
-		["U"]={"10001","10001","10001","10001","10001","10001","01110"},
-		["V"]={"10001","10001","10001","10001","10001","01010","00100"},
-		["W"]={"10001","10001","10001","10001","10101","11011","10001"},
-		["X"]={"10001","10001","01010","00100","01010","10001","10001"},
-		["Y"]={"10001","10001","01010","00100","00100","00100","00100"},
-		["Z"]={"11111","00001","00010","00100","01000","10000","11111"},
-		["0"]={"01110","10001","10011","10101","11001","10001","01110"},
-		["1"]={"00100","01100","00100","00100","00100","00100","01110"},
-		["2"]={"01110","10001","00001","00110","01000","10000","11111"},
-		["3"]={"11110","00001","00001","01110","00001","00001","11110"},
-		["4"]={"00010","00110","01010","10010","11111","00010","00010"},
-		["5"]={"11111","10000","11110","00001","00001","10001","01110"},
-		["6"]={"01110","10000","10000","11110","10001","10001","01110"},
-		["7"]={"11111","00001","00010","00100","01000","01000","01000"},
-		["8"]={"01110","10001","10001","01110","10001","10001","01110"},
-		["9"]={"01110","10001","10001","01111","00001","00001","01110"},
-		["."]={"00000","00000","00000","00000","00000","01100","01100"},
-		["-"]={"00000","00000","00000","11111","00000","00000","00000"},
-		[":"]={"00000","01100","01100","00000","01100","01100","00000"},
-		["/"]={"00001","00010","00010","00100","01000","01000","10000"},
-		["|"]={"00100","00100","00100","00100","00100","00100","00100"},
-		[" "]={"00000","00000","00000","00000","00000","00000","00000"},
-	}
-
 	local excludeList = { character }
 	for _, p in ipairs(createdParts) do table.insert(excludeList, p) end
 
@@ -414,6 +322,82 @@ local function createF3XScreen(tool, endpoint)
 		[Enum.Material.Rock] = Color3.fromRGB(115, 115, 115),
 		[Enum.Material.Snow] = Color3.fromRGB(240, 245, 250),
 	}
+
+	-- Pure black & white helper for Bad Apple!! silhouette scenes
+	local BLACK = Color3.fromRGB(12, 12, 14)
+	local WHITE = Color3.fromRGB(248, 248, 250)
+
+	local function getBadApplePixel(col, row, t)
+		-- Normalized coordinates: nx in [-1, 1], ny in [-1, 1]
+		local nx = ((col - 0.5) / cols) * 2 - 1
+		local ny = ((row - 0.5) / rows) * 2 - 1
+		local cycle = t % 20
+
+		-- Scene 1 (0-5s): Iconic falling apple with bite & leaf
+		if cycle < 5 then
+			local dropY = 0.25 * math.sin(cycle * 2.2) - 0.05
+			local ax = nx * 1.35
+			local ay = (ny - dropY) * 1.15
+			-- Apple body (two overlapping lobes)
+			local dLeft = math.sqrt((ax + 0.18)^2 + (ay * 1.1)^2)
+			local dRight = math.sqrt((ax - 0.18)^2 + (ay * 1.1)^2)
+			local inApple = (dLeft < 0.48 or dRight < 0.48) and (ay > -0.55 and ay < 0.48)
+			-- Bite taken out of right side after 2.2s
+			local dBite = math.sqrt((ax - 0.52)^2 + (ay - 0.02)^2)
+			if cycle > 2.2 and dBite < 0.26 then inApple = false end
+			-- Stem & leaf
+			local inStem = (math.abs(ax - 0.03 * ay) < 0.045) and (ay >= 0.42 and ay <= 0.72)
+			local inLeaf = ((ax - 0.18)^2 / 0.035 + (ay - 0.62)^2 / 0.008) < 1
+			return (inApple or inStem or inLeaf) and BLACK or WHITE
+
+		-- Scene 2 (5-10s): Spinning Yin-Yang symbol (Reimu / Touhou transition)
+		elseif cycle < 10 then
+			local angle = (cycle - 5) * 3.2
+			local rx = nx * math.cos(angle) - ny * math.sin(angle)
+			local ry = nx * math.sin(angle) + ny * math.cos(angle)
+			local dist = math.sqrt(rx^2 + ry^2)
+			if dist > 0.78 then
+				return BLACK
+			end
+			local isBlackHalf = rx < 0
+			local dTop = math.sqrt(rx^2 + (ry - 0.39)^2)
+			local dBot = math.sqrt(rx^2 + (ry + 0.39)^2)
+			if dTop < 0.39 then isBlackHalf = true end
+			if dBot < 0.39 then isBlackHalf = false end
+			if dTop < 0.12 then isBlackHalf = false end
+			if dBot < 0.12 then isBlackHalf = true end
+			return isBlackHalf and BLACK or WHITE
+
+		-- Scene 3 (10-15s): Dancing silhouette figure with sweeping ribbon & inverted flash
+		elseif cycle < 15 then
+			local phase = cycle - 10
+			local sway = math.sin(phase * 4.5) * 0.25
+			local cx = nx - sway
+			-- Head, torso, flowing skirt & raised arm
+			local inHead = math.sqrt(cx^2 + (ny - 0.45)^2) < 0.19
+			local inTorso = math.abs(cx) < 0.13 and ny >= -0.05 and ny <= 0.30
+			local skirtWidth = 0.14 + (-ny) * 0.48
+			local inSkirt = (ny < -0.05 and ny > -0.75) and (math.abs(cx) < skirtWidth)
+			local armY = 0.18 + math.sin(phase * 6) * 0.22 + math.abs(cx) * 0.45
+			local inArms = math.abs(ny - armY) < 0.065 and math.abs(cx) < 0.62
+			-- Sweeping diagonal shadow wave
+			local waveCut = ny < math.sin(nx * 2.5 - phase * 4) * 0.35 - 0.55
+			local isSilhouette = inHead or inTorso or inSkirt or inArms or waveCut
+			-- Classic Bad Apple color-inversion beat drop every 1.25s
+			local invert = (math.floor(phase / 1.25) % 2 == 1)
+			if invert then isSilhouette = not isSilhouette end
+			return isSilhouette and BLACK or WHITE
+
+		-- Scene 4 (15-20s): Rotating Bad Apple!! sunburst / windmill blades
+		else
+			local phase = cycle - 15
+			local a = math.atan2(ny, nx) + phase * 2.6
+			local blades = math.sin(a * 4) > 0
+			local centerRing = math.sqrt(nx^2 + ny^2) < 0.18
+			if centerRing then return BLACK end
+			return blades and BLACK or WHITE
+		end
+	end
 
 	local lastUpdate, isUpdating = 0, false
 
@@ -446,30 +430,8 @@ local function createF3XScreen(tool, endpoint)
 						sampledColor = Color3.fromRGB(110, 175, 245):Lerp(Color3.fromRGB(205, 230, 255), 1 - (entry.row / rows))
 					end
 
-				elseif currentMode == "Website" then
-					-- Browser top bar (rows 21-24) + white webpage body with scrolling pixel text
-					if entry.row >= 21 then
-						sampledColor = (entry.col <= 6) and Color3.fromRGB(220, 75, 75) or Color3.fromRGB(45, 50, 65)
-					else
-						sampledColor = Color3.fromRGB(245, 247, 252)
-						if entry.row >= 9 and entry.row <= 15 then
-							local fontRow = 16 - entry.row
-							local scrollX = entry.col + math.floor(t * 10)
-							local charIdx = math.floor((scrollX - 1) / 6) % math.max(1, #webTitleText) + 1
-							local charCol = ((scrollX - 1) % 6) + 1
-							if charCol <= 5 then
-								local ch = string.sub(webTitleText, charIdx, charIdx)
-								local glyph = font5x7[ch] or font5x7[" "]
-								if string.sub(glyph[fontRow], charCol, charCol) == "1" then
-									sampledColor = Color3.fromRGB(20, 30, 55)
-								end
-							end
-						elseif entry.row == 5 or entry.row == 6 then
-							if entry.col >= 4 and entry.col <= 36 then
-								sampledColor = Color3.fromRGB(65, 130, 230)
-							end
-						end
-					end
+				elseif currentMode == "BadApple" then
+					sampledColor = getBadApplePixel(entry.col, entry.row, t)
 
 				elseif currentMode == "RainbowWave" then
 					local wave = math.sin(entry.col * 0.2 - t * 4) * 3.5
