@@ -278,8 +278,8 @@ previewCanvas.BackgroundColor3 = Color3.fromRGB(10, 10, 14)
 previewCanvas.BorderSizePixel = 0
 previewCanvas.Parent = previewFrame
 local mcActionFrame = Instance.new("Frame")
-mcActionFrame.Size = UDim2.new(0, 145, 0, 210)
-mcActionFrame.Position = UDim2.new(1, -235, 1, -295)
+mcActionFrame.Size = UDim2.new(0, 216, 0, 210)
+mcActionFrame.Position = UDim2.new(1, -305, 1, -295)
 mcActionFrame.BackgroundTransparency = 1
 mcActionFrame.Visible = false
 mcActionFrame.Parent = screenGui
@@ -298,11 +298,13 @@ local function makeMcBtn(text, pos, size, color)
 	return b
 end
 
-local btnLeftClick = makeMcBtn("Mine\n(L-Click)", UDim2.new(0, 74, 0, 0), UDim2.new(0, 70, 0, 64), Color3.fromRGB(190, 60, 60))
-local btnRightClick = makeMcBtn("Place\n(R-Click)", UDim2.new(0, 74, 0, 70), UDim2.new(0, 70, 0, 64), Color3.fromRGB(55, 145, 75))
-local btnMcJump = makeMcBtn("MC Jump", UDim2.new(0, 74, 0, 140), UDim2.new(0, 70, 0, 64), Color3.fromRGB(50, 120, 200))
-local btnLookUp = makeMcBtn("Look ▲", UDim2.new(0, 0, 0, 35), UDim2.new(0, 68, 0, 64), Color3.fromRGB(60, 65, 80))
-local btnLookDown = makeMcBtn("Look ▼", UDim2.new(0, 0, 0, 105), UDim2.new(0, 68, 0, 64), Color3.fromRGB(60, 65, 80))
+local btnLeftClick = makeMcBtn("Mine\n(L-Click)", UDim2.new(0, 146, 0, 0), UDim2.new(0, 68, 0, 64), Color3.fromRGB(190, 60, 60))
+local btnRightClick = makeMcBtn("Place\n(R-Click)", UDim2.new(0, 146, 0, 70), UDim2.new(0, 68, 0, 64), Color3.fromRGB(55, 145, 75))
+local btnMcJump = makeMcBtn("MC Jump", UDim2.new(0, 146, 0, 140), UDim2.new(0, 68, 0, 64), Color3.fromRGB(50, 120, 200))
+local btnLookUp = makeMcBtn("Look ▲", UDim2.new(0, 74, 0, 35), UDim2.new(0, 66, 0, 64), Color3.fromRGB(60, 65, 80))
+local btnLookDown = makeMcBtn("Look ▼", UDim2.new(0, 74, 0, 105), UDim2.new(0, 66, 0, 64), Color3.fromRGB(60, 65, 80))
+local btnTurnLeft = makeMcBtn("Turn ◀", UDim2.new(0, 2, 0, 35), UDim2.new(0, 66, 0, 64), Color3.fromRGB(70, 80, 105))
+local btnTurnRight = makeMcBtn("Turn ▶", UDim2.new(0, 2, 0, 105), UDim2.new(0, 66, 0, 64), Color3.fromRGB(70, 80, 105))
 
 local mcHotbar = Instance.new("Frame")
 mcHotbar.Size = UDim2.new(0, 280, 0, 44)
@@ -516,21 +518,29 @@ btnMcJump.MouseButton1Click:Connect(function()
 	if mcCam.grounded then mcCam.vy = 7.2; mcCam.grounded = false end
 end)
 
-local lookingUp, lookingDown = false, false
+local lookingUp, lookingDown, turningLeft, turningRight = false, false, false, false
 btnLookUp.InputBegan:Connect(function() lookingUp = true end)
 btnLookUp.InputEnded:Connect(function() lookingUp = false end)
 btnLookDown.InputBegan:Connect(function() lookingDown = true end)
 btnLookDown.InputEnded:Connect(function() lookingDown = false end)
+btnTurnLeft.InputBegan:Connect(function() turningLeft = true end)
+btnTurnLeft.InputEnded:Connect(function() turningLeft = false end)
+btnTurnRight.InputBegan:Connect(function() turningRight = true end)
+btnTurnRight.InputEnded:Connect(function() turningRight = false end)
 
 UserInputService.InputBegan:Connect(function(input, gp)
 	if gp or currentMode ~= "Minecraft" then return end
 	if input.KeyCode == Enum.KeyCode.Space and mcCam.grounded then mcCam.vy = 7.2; mcCam.grounded = false end
 	if input.KeyCode == Enum.KeyCode.Up then lookingUp = true end
 	if input.KeyCode == Enum.KeyCode.Down then lookingDown = true end
+	if input.KeyCode == Enum.KeyCode.Left then turningLeft = true end
+	if input.KeyCode == Enum.KeyCode.Right then turningRight = true end
 end)
 UserInputService.InputEnded:Connect(function(input)
 	if input.KeyCode == Enum.KeyCode.Up then lookingUp = false end
 	if input.KeyCode == Enum.KeyCode.Down then lookingDown = false end
+	if input.KeyCode == Enum.KeyCode.Left then turningLeft = false end
+	if input.KeyCode == Enum.KeyCode.Right then turningRight = false end
 end)
 
 local function applyLocalVisibility()
@@ -658,6 +668,72 @@ local function benchmarkAndAutoSelect(tool, endpoint)
 	elseif ms < 360 then return 32, 18, 0.35, ms
 	else return 24, 14, 0.45, ms end
 end
+
+-- Full 8-Scene Bad Apple!! Silhouette Animation (40s cycle)
+local function evalBadApplePixel(nx, ny, elapsed)
+	local loopT = elapsed % 40
+	local scene = math.floor(loopT / 5)
+	local st = (loopT % 5) / 5 -- 0.0 to 1.0 progress within current scene
+
+	if scene == 0 then
+		-- Scene 1: Falling Apple & Bite Reveal
+		local ay = 0.75 - st * 1.1
+		local d = math.sqrt(nx^2 + (ny - ay)^2)
+		local inStem = (math.abs(nx - 0.05) < 0.05 and ny > ay + 0.32 and ny < ay + 0.55)
+		local inBite = (st > 0.55 and math.sqrt((nx - 0.32)^2 + (ny - ay)^2) < 0.24)
+		return ((d < 0.42 or inStem) and not inBite)
+	elseif scene == 1 then
+		-- Scene 2: Reimu Flying on Broom Across Horizon
+		local bx = -1.3 + st * 2.6
+		local by = math.sin(st * 12) * 0.22
+		local onBroom = (math.abs(ny - by + 0.12) < 0.05 and math.abs(nx - bx) < 0.55)
+		local inBody = (math.sqrt((nx - bx)^2 + (ny - by - 0.14)^2) < 0.24)
+		local inRibbon = (math.abs(nx - bx + 0.18) < 0.14 and math.abs(ny - by - 0.32) < 0.08)
+		return (onBroom or inBody or inRibbon)
+	elseif scene == 2 then
+		-- Scene 3: Marisa Star Barrage (Inverted Black Sky)
+		local inSil = (math.sqrt((nx + 0.5)^2 + (ny + 0.1)^2) < 0.34)
+		local starDist = math.abs(((nx - st * 2.2) % 0.65) - 0.32) + math.abs(((ny * 1.4) % 0.65) - 0.32)
+		return not (inSil or starDist < 0.13)
+	elseif scene == 3 then
+		-- Scene 4: Sakuya Clockwork & Sweeping Hands
+		local r = math.sqrt(nx^2 + ny^2)
+		local ang = math.atan2(ny, nx)
+		local hand1 = (r < 0.85 and math.abs(((ang + st * 6.28) % 6.28) - 3.14) < 0.14)
+		local hand2 = (r < 0.60 and math.abs(((ang - st * 18.8) % 6.28) - 3.14) < 0.18)
+		local ring = (math.abs(r - 0.86) < 0.06)
+		return (ring or hand1 or hand2)
+	elseif scene == 4 then
+		-- Scene 5: Youmu Dual-Blade Diagonal Slash Wipe
+		local slashLine = ny - (nx * 0.85 - 1.5 + st * 3.0)
+		local inBlade = math.abs(slashLine) < 0.12
+		local splitSide = (slashLine > 0)
+		return inBlade or (splitSide and (nx^2 + ny^2 < 0.55))
+	elseif scene == 5 then
+		-- Scene 6: Remilia Expanding Bat Wings & Moon
+		local wingSpan = 0.25 + st * 0.75
+		local inMoon = (math.sqrt(nx^2 + (ny - 0.15)^2) < 0.55)
+		local inWings = (math.abs(nx) < wingSpan and math.abs(ny - math.abs(nx) * 0.45) < 0.16)
+		return inMoon ~= inWings
+	elseif scene == 6 then
+		-- Scene 7: Kaleidoscope Spiral Vortex
+		local r = math.sqrt(nx^2 + ny^2)
+		local ang = math.atan2(ny, nx) + r * 5.5 - st * 12.56
+		return (math.sin(ang * 3) > 0)
+	else
+		-- Scene 8: Finale Spinning Yin-Yang & Burst
+		local ang = st * 12.56
+		local rx = nx * math.cos(ang) - ny * math.sin(ang)
+		local ry = nx * math.sin(ang) + ny * math.cos(ang)
+		local r = math.sqrt(rx^2 + ry^2)
+		if r > 0.82 then return (st > 0.75) end
+		if math.sqrt(rx^2 + (ry - 0.41)^2) < 0.14 then return false end
+		if math.sqrt(rx^2 + (ry + 0.41)^2) < 0.14 then return true end
+		if math.sqrt(rx^2 + (ry - 0.41)^2) < 0.41 then return true end
+		if math.sqrt(rx^2 + (ry + 0.41)^2) < 0.41 then return false end
+		return (rx < 0)
+	end
+end
 local function startRenderLoop(cols, rows)
 	local BLACK, WHITE = Color3.fromRGB(12, 12, 14), Color3.fromRGB(248, 248, 250)
 	local font5x7 = {
@@ -689,8 +765,10 @@ local function startRenderLoop(cols, rows)
 
 	renderConnection = RunService.Heartbeat:Connect(function(dt)
 		if currentMode == "Minecraft" and not isPaused then
-			if lookingUp then mcCam.pitch = math.clamp(mcCam.pitch + dt * 1.1, -1.1, 1.1) end
-			if lookingDown then mcCam.pitch = math.clamp(mcCam.pitch - dt * 1.1, -1.1, 1.1) end
+			if lookingUp then mcCam.pitch = math.clamp(mcCam.pitch + dt * 1.2, -1.1, 1.1) end
+			if lookingDown then mcCam.pitch = math.clamp(mcCam.pitch - dt * 1.2, -1.1, 1.1) end
+			if turningLeft then mcCam.yaw -= dt * 1.65 end
+			if turningRight then mcCam.yaw += dt * 1.65 end
 
 			local curChar = player.Character
 			local hum = curChar and curChar:FindFirstChildOfClass("Humanoid")
@@ -700,10 +778,11 @@ local function startRenderLoop(cols, rows)
 				local camRight = camera.CFrame.RightVector
 				local flatFwd = Vector3.new(camLook.X, 0, camLook.Z).Unit
 				local flatRight = Vector3.new(camRight.X, 0, camRight.Z).Unit
-				mcCam.yaw += moveDir:Dot(flatRight) * dt * 1.35
-				local walkSpeed = moveDir:Dot(flatFwd) * dt * 2.8
-				mcCam.x = math.clamp(mcCam.x + math.cos(mcCam.yaw) * walkSpeed, 1.2, 7.8)
-				mcCam.z = math.clamp(mcCam.z + math.sin(mcCam.yaw) * walkSpeed, 1.2, 7.8)
+				local fwdWalk = moveDir:Dot(flatFwd) * dt * 2.8
+				local strafeWalk = moveDir:Dot(flatRight) * dt * 2.5
+				local rgtX, rgtZ = -math.sin(mcCam.yaw), math.cos(mcCam.yaw)
+				mcCam.x = math.clamp(mcCam.x + math.cos(mcCam.yaw) * fwdWalk + rgtX * strafeWalk, 1.2, 7.8)
+				mcCam.z = math.clamp(mcCam.z + math.sin(mcCam.yaw) * fwdWalk + rgtZ * strafeWalk, 1.2, 7.8)
 			end
 
 			mcCam.vy -= 18 * dt
@@ -761,9 +840,7 @@ local function startRenderLoop(cols, rows)
 					end
 				elseif currentMode == "BadApple" then
 					local nx, ny = (c / cols) * 2 - 1, (r / rows) * 2 - 1
-					local ang = (t - badAppleStart) * 3
-					local rx, ry = nx * math.cos(ang) - ny * math.sin(ang), nx * math.sin(ang) + ny * math.cos(ang)
-					colOut = (math.sqrt(rx^2 + ry^2) < 0.75 and rx < 0) and BLACK or WHITE
+					colOut = evalBadApplePixel(nx, ny, t - badAppleStart) and BLACK or WHITE
 				elseif currentMode == "RainbowWave" then
 					colOut = Color3.fromHSV(((c / cols) + (r / rows) * 0.5 - t * 0.35) % 1, 0.85, 1)
 				elseif currentMode == "OceanWave" then
@@ -856,9 +933,9 @@ local function buildCustomServerScreen(cols, rows, pixelSize)
 
 	for _, child in ipairs(previewCanvas:GetChildren()) do child:Destroy() end
 	if #createdParts > 0 then
-		for i = 1, #createdParts, 300 do
+		for i = 1, #createdParts, 150 do
 			local chunk = {}
-			for j = i, math.min(i + 299, #createdParts) do table.insert(chunk, createdParts[j]) end
+			for j = i, math.min(i + 149, #createdParts) do table.insert(chunk, createdParts[j]) end
 			pcall(function() activeEndpoint:InvokeServer("Remove", chunk) end)
 		end
 		createdParts = {}
@@ -866,14 +943,15 @@ local function buildCustomServerScreen(cols, rows, pixelSize)
 	gridMap = {}
 
 	local rootPart = character:WaitForChild("HumanoidRootPart")
-	local screenOrigin = rootPart.CFrame * CFrame.new(0, 1.5, -16)
+	local basePos = rootPart.Position + (rootPart.CFrame.LookVector * 14) - Vector3.new(0, 2.5, 0)
+	local screenOrigin = CFrame.lookAt(basePos, basePos - Vector3.new(rootPart.CFrame.LookVector.X, 0, rootPart.CFrame.LookVector.Z))
 
 	local coords = {}
 	for r = 1, rows do
 		for c = 1, cols do
 			local xOffset = (c - (cols / 2) - 0.5) * pixelSize
 			local yOffset = (r - 0.5) * pixelSize
-			local zJitter = ((r + c) % 2 == 0) and 0.002 or 0
+			local zJitter = ((r + c) % 2 == 0) and 0.012 or 0
 
 			local prevPx = Instance.new("Frame")
 			prevPx.BorderSizePixel = 0
@@ -894,7 +972,7 @@ local function buildCustomServerScreen(cols, rows, pixelSize)
 		end
 	end
 
-	local waveSize = 55
+	local waveSize = 45
 	for startIdx = 1, #coords, waveSize do
 		local endIdx = math.min(startIdx + waveSize - 1, #coords)
 		local doneInWave = 0
@@ -903,11 +981,10 @@ local function buildCustomServerScreen(cols, rows, pixelSize)
 		for i = startIdx, endIdx do
 			local info = coords[i]
 			task.spawn(function()
-				local spawnPos = info.cframe * CFrame.new(0, 45, 0)
-				local ok, part = pcall(function() return activeEndpoint:InvokeServer("CreatePart", "Normal", spawnPos, workspace) end)
+				local ok, part = pcall(function() return activeEndpoint:InvokeServer("CreatePart", "Normal", info.cframe, workspace) end)
 				if not ok or not part then
 					task.wait(0.15)
-					ok, part = pcall(function() return activeEndpoint:InvokeServer("CreatePart", "Normal", spawnPos, workspace) end)
+					ok, part = pcall(function() return activeEndpoint:InvokeServer("CreatePart", "Normal", info.cframe, workspace) end)
 				end
 				if ok and part then
 					if hideBlocksLocal then part.LocalTransparencyModifier = 1 end
@@ -916,7 +993,7 @@ local function buildCustomServerScreen(cols, rows, pixelSize)
 						part = part, row = info.row, col = info.col,
 						sxNorm = info.sxNorm, syNorm = info.syNorm,
 						u = info.u, v = info.v, preview = info.preview,
-						lastR = -1, lastG = -1, lastB = -1
+						cframe = info.cframe, lastR = -1, lastG = -1, lastB = -1
 					})
 				end
 				doneInWave += 1
@@ -927,6 +1004,7 @@ local function buildCustomServerScreen(cols, rows, pixelSize)
 		while doneInWave < targetInWave and (os.clock() - t0 < 2.8) do task.wait() end
 		checkButton.Text = "Built " .. #gridMap .. "/" .. #coords
 	end
+
 	if #gridMap == 0 then
 		checkButton.Text = "CreatePart Blocked!"
 		checkButton.BackgroundColor3 = Color3.fromRGB(170, 50, 50)
@@ -936,18 +1014,21 @@ local function buildCustomServerScreen(cols, rows, pixelSize)
 		return
 	end
 
-	for i = 1, #gridMap, 350 do
+	checkButton.Text = "Sizing Pixels..."
+	local cleanSize = Vector3.new(math.max(0.05, pixelSize - 0.003), math.max(0.05, pixelSize - 0.003), math.max(0.05, pixelSize * 0.5))
+
+	for i = 1, #gridMap, 80 do
 		local resizeBatch, anchorBatch, collisionBatch, materialBatch = {}, {}, {}, {}
-		for j = i, math.min(i + 349, #gridMap) do
+		for j = i, math.min(i + 79, #gridMap) do
 			local entry = gridMap[j]
 			table.insert(anchorBatch, { Part = entry.part, Anchored = true })
 			table.insert(collisionBatch, { Part = entry.part, CanCollide = false })
 			table.insert(materialBatch, { Part = entry.part, Material = Enum.Material.SmoothPlastic })
-			table.insert(resizeBatch, { Part = entry.part, CFrame = entry.cframe, Size = Vector3.new(pixelSize, pixelSize, pixelSize) })
+			table.insert(resizeBatch, { Part = entry.part, CFrame = entry.cframe, Size = cleanSize })
 		end
-		task.spawn(function() pcall(function() activeEndpoint:InvokeServer("SyncAnchor", anchorBatch) end) end)
-		task.spawn(function() pcall(function() activeEndpoint:InvokeServer("SyncCollision", collisionBatch) end) end)
-		task.spawn(function() pcall(function() activeEndpoint:InvokeServer("SyncMaterial", materialBatch) end) end)
+		pcall(function() activeEndpoint:InvokeServer("SyncAnchor", anchorBatch) end)
+		pcall(function() activeEndpoint:InvokeServer("SyncCollision", collisionBatch) end)
+		pcall(function() activeEndpoint:InvokeServer("SyncMaterial", materialBatch) end)
 		pcall(function() activeEndpoint:InvokeServer("SyncResize", resizeBatch) end)
 	end
 
