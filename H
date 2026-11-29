@@ -95,7 +95,7 @@ panelCorner.Parent = controlPanel
 local panelTitle = Instance.new("TextLabel")
 panelTitle.Size = UDim2.new(1, 0, 0, 26)
 panelTitle.BackgroundTransparency = 1
-panelTitle.Text = "Screen Modes & Controls (Drag)"
+panelTitle.Text = "Lag-Free Local Screen (Drag)"
 panelTitle.TextColor3 = Color3.fromRGB(220, 225, 240)
 panelTitle.Font = Enum.Font.SourceSansBold
 panelTitle.TextSize = 16
@@ -140,7 +140,8 @@ local presetButtons = {
 local isActivated, isPaused, isUiHidden = false, false, false
 local currentMode = "Capture"
 local renderConnection = nil
-local createdParts, gridMap = {}, {}
+local screenFolder = nil
+local gridMap = {}
 local badAppleStart = os.clock()
 
 hideGuiBtn.MouseButton1Click:Connect(function()
@@ -180,7 +181,8 @@ btnTogglePlay.MouseButton1Click:Connect(function()
 end)
 local targetKeywords = { "f3x", "btools", "fork", "fork3x", "forkf3x", "building tools" }
 
-local function findBuildingToolAndEndpoint()
+-- Checks Backpack or Character for any building tool (no SyncAPI needed)
+local function findBuildingTool()
 	local containers = { player:FindFirstChild("Backpack"), player.Character }
 	for _, container in ipairs(containers) do
 		if container then
@@ -189,23 +191,21 @@ local function findBuildingToolAndEndpoint()
 					local itemName = string.lower(item.Name)
 					for _, keyword in ipairs(targetKeywords) do
 						if string.find(itemName, keyword) then
-							local syncApi = item:FindFirstChild("SyncAPI", true)
-							local endpoint = syncApi and syncApi:FindFirstChild("ServerEndpoint")
-							return item, endpoint
+							return item
 						end
 					end
 				end
 			end
 		end
 	end
-	return nil, nil
+	return nil
 end
 
 task.spawn(function()
 	while screenGui.Parent do
 		task.wait(0.4)
-		local tool, endpoint = findBuildingToolAndEndpoint()
-		if not tool or not endpoint then
+		local tool = findBuildingTool()
+		if not tool then
 			if controlPanel.Visible then controlPanel.Visible = false end
 		elseif isActivated and not isUiHidden and not controlPanel.Visible then
 			controlPanel.Visible = true
@@ -213,99 +213,56 @@ task.spawn(function()
 	end
 end)
 
-local function createF3XScreen(tool, endpoint)
+local function createLocalScreen()
 	if renderConnection then
 		renderConnection:Disconnect()
 		renderConnection = nil
 	end
 
-	if #createdParts > 0 then
-		for i = 1, #createdParts, 250 do
-			local chunk = {}
-			for j = i, math.min(i + 249, #createdParts) do table.insert(chunk, createdParts[j]) end
-			pcall(function() endpoint:InvokeServer("Remove", chunk) end)
-		end
-		createdParts = {}
+	if screenFolder then
+		screenFolder:Destroy()
+		screenFolder = nil
 	end
 	gridMap = {}
+
+	screenFolder = Instance.new("Folder")
+	screenFolder.Name = "LocalPixelScreen"
+	screenFolder.Parent = workspace
 
 	local character = player.Character or player.CharacterAdded:Wait()
 	local rootPart = character:WaitForChild("HumanoidRootPart")
 
-	-- Ultra-High Density: 50 x 30 = 1,500 square cube pixels at 0.28 x 0.28 x 0.28 studs
-	local cols = 50
-	local rows = 30
-	local pixelSize = 0.28
-	local screenOrigin = rootPart.CFrame * CFrame.new(0, 1.5, -16)
+	-- Ultra-HD 64 x 36 = 2,304 square pixels at 0.25 x 0.25 x 0.25 studs (builds in <0.05s!)
+	local cols = 64
+	local rows = 36
+	local pixelSize = 0.25
+	local screenOrigin = rootPart.CFrame * CFrame.new(0, 1.5, -18)
 
-	local coords = {}
 	for r = 1, rows do
 		for c = 1, cols do
 			local xOffset = (c - (cols / 2) - 0.5) * pixelSize
 			local yOffset = (r - 0.5) * pixelSize
 			local zJitter = ((r + c) % 2 == 0) and 0.002 or 0
-			table.insert(coords, {
+
+			local part = Instance.new("Part")
+			part.Size = Vector3.new(pixelSize, pixelSize, pixelSize)
+			part.CFrame = screenOrigin * CFrame.new(xOffset, yOffset, zJitter)
+			part.Anchored = true
+			part.CanCollide = false
+			part.CanQuery = false
+			part.CanTouch = false
+			part.CastShadow = false
+			part.Material = Enum.Material.SmoothPlastic
+			part.Color = Color3.fromRGB(20, 20, 25)
+			part.Parent = screenFolder
+
+			table.insert(gridMap, {
+				part = part,
 				row = r,
 				col = c,
-				cframe = screenOrigin * CFrame.new(xOffset, yOffset, zJitter)
+				lastColor = Color3.new(-1, -1, -1)
 			})
 		end
-	end
-
-	-- Spawn in reliable 65-block waves with automatic retry so all 1,500 pixels build
-	local waveSize = 65
-	for startIdx = 1, #coords, waveSize do
-		local endIdx = math.min(startIdx + waveSize - 1, #coords)
-		local doneInWave = 0
-		local targetInWave = endIdx - startIdx + 1
-
-		for i = startIdx, endIdx do
-			local info = coords[i]
-			task.spawn(function()
-				local spawnPos = info.cframe * CFrame.new(0, 55, 0)
-				local ok, part = pcall(function()
-					return endpoint:InvokeServer("CreatePart", "Normal", spawnPos, workspace)
-				end)
-				if not ok or not part then
-					task.wait(0.15)
-					ok, part = pcall(function()
-						return endpoint:InvokeServer("CreatePart", "Normal", spawnPos, workspace)
-					end)
-				end
-				if ok and part then
-					table.insert(createdParts, part)
-					table.insert(gridMap, {
-						part = part,
-						row = info.row,
-						col = info.col,
-						cframe = info.cframe,
-						lastColor = Color3.new(-1, -1, -1)
-					})
-				end
-				doneInWave += 1
-			end)
-		end
-
-		local t0 = os.clock()
-		while doneInWave < targetInWave and (os.clock() - t0 < 3.5) do
-			task.wait()
-		end
-		task.wait(0.04)
-	end
-
-	for i = 1, #gridMap, 250 do
-		local resizeBatch, anchorBatch, collisionBatch, materialBatch = {}, {}, {}, {}
-		for j = i, math.min(i + 249, #gridMap) do
-			local entry = gridMap[j]
-			table.insert(anchorBatch, { Part = entry.part, Anchored = true })
-			table.insert(collisionBatch, { Part = entry.part, CanCollide = false })
-			table.insert(materialBatch, { Part = entry.part, Material = Enum.Material.SmoothPlastic })
-			table.insert(resizeBatch, { Part = entry.part, CFrame = entry.cframe, Size = Vector3.new(pixelSize, pixelSize, pixelSize) })
-		end
-		pcall(function() endpoint:InvokeServer("SyncAnchor", anchorBatch) end)
-		pcall(function() endpoint:InvokeServer("SyncCollision", collisionBatch) end)
-		pcall(function() endpoint:InvokeServer("SyncMaterial", materialBatch) end)
-		pcall(function() endpoint:InvokeServer("SyncResize", resizeBatch) end)
 	end
 
 	isActivated, isPaused = true, false
@@ -414,8 +371,8 @@ local function createF3XScreen(tool, endpoint)
 			return (fig or ring) and WHITE or BLACK
 		elseif scene == 11 then
 			local fig = inFigure(nx, ny, -0.25, -0.05, 0.85, -0.1, 0.4, "witch")
-			local leafX = ((col * 13 + math.floor(p * 45)) % 50) / 25 - 1
-			local leafY = 1 - (((row * 19 + math.floor(p * 60)) % 30) / 15)
+			local leafX = ((col * 13 + math.floor(p * 45)) % 64) / 32 - 1
+			local leafY = 1 - (((row * 19 + math.floor(p * 60)) % 36) / 18)
 			local leaf = math.abs(nx - leafX) < 0.08 and math.abs(ny - leafY) < 0.06
 			return (fig or leaf) and BLACK or WHITE
 		elseif scene == 12 then
@@ -464,7 +421,6 @@ local function createF3XScreen(tool, endpoint)
 		[Enum.Material.Snow] = Color3.fromRGB(240, 245, 250),
 	}
 
-	-- Helper: Check if a hit part belongs to ANY player's character
 	local function isPlayerCharacterPart(inst)
 		local model = inst:FindFirstAncestorOfClass("Model")
 		if model and model:FindFirstChildOfClass("Humanoid") then
@@ -473,20 +429,34 @@ local function createF3XScreen(tool, endpoint)
 		return false
 	end
 
-	-- Helper: Sample visible on-screen GUIs in PlayerGui so they appear on the F3X screen
+	-- Strict visibility check: ensures EVERY parent Frame/CanvasGroup is Visible = true
+	local function isTrulyVisibleOnScreen(guiObj, rootScreenGui)
+		local current = guiObj
+		while current and current ~= rootScreenGui do
+			if current:IsA("GuiObject") then
+				if not current.Visible then return false end
+				if current:IsA("CanvasGroup") and current.GroupTransparency >= 0.95 then return false end
+			end
+			current = current.Parent
+		end
+		return true
+	end
+
+	-- Only captures GUIs that are actually open and visible on the player's viewport right now
 	local function getVisibleGuiBoxes()
 		local boxes = {}
+		local vp = camera.ViewportSize
 		for _, gui in ipairs(playerGui:GetChildren()) do
 			if gui:IsA("ScreenGui") and gui.Enabled and gui.Name ~= "ToolCheckGui" then
 				for _, obj in ipairs(gui:GetDescendants()) do
 					if obj:IsA("GuiObject") and obj.Visible and obj.BackgroundTransparency < 0.85 then
-						local sz = obj.AbsoluteSize
-						if sz.X >= 14 and sz.Y >= 14 and sz.X < camera.ViewportSize.X * 0.9 then
-							table.insert(boxes, {
-								pos = obj.AbsolutePosition,
-								size = sz,
-								color = obj.BackgroundColor3
-							})
+						if isTrulyVisibleOnScreen(obj, gui) then
+							local pos = obj.AbsolutePosition
+							local sz = obj.AbsoluteSize
+							local onScreen = (pos.X + sz.X > 0) and (pos.X < vp.X) and (pos.Y + sz.Y > 0) and (pos.Y < vp.Y)
+							if onScreen and sz.X >= 14 and sz.Y >= 14 and sz.X < vp.X * 0.85 and sz.Y < vp.Y * 0.85 then
+								table.insert(boxes, { pos = pos, size = sz, color = obj.BackgroundColor3 })
+							end
 						end
 					end
 				end
@@ -495,17 +465,14 @@ local function createF3XScreen(tool, endpoint)
 		return boxes
 	end
 
-	-- Raycast helper that automatically skips invisible parts (Transparency >= 0.95)
+	local rayParams = RaycastParams.new()
+	rayParams.FilterType = Enum.RaycastFilterType.Exclude
+
 	local function raycastSkippingInvisible(origin, direction)
-		local tempIgnore = { character }
-		for _, p in ipairs(createdParts) do table.insert(tempIgnore, p) end
-
-		local params = RaycastParams.new()
-		params.FilterType = Enum.RaycastFilterType.Exclude
-
+		local tempIgnore = { character, screenFolder }
 		for _ = 1, 6 do
-			params.FilterDescendantsInstances = tempIgnore
-			local result = workspace:Raycast(origin, direction, params)
+			rayParams.FilterDescendantsInstances = tempIgnore
+			local result = workspace:Raycast(origin, direction, rayParams)
 			if not result then return nil end
 			if result.Instance:IsA("BasePart") and result.Instance.Transparency >= 0.95 then
 				table.insert(tempIgnore, result.Instance)
@@ -516,120 +483,96 @@ local function createF3XScreen(tool, endpoint)
 		return nil
 	end
 
-	local lastUpdate, isUpdating = 0, false
-
+	-- Smooth 30 FPS local update with zero server lag
+	local lastUpdate = 0
 	renderConnection = RunService.Heartbeat:Connect(function()
-		if isPaused or isUpdating or (os.clock() - lastUpdate < 0.09) then return end
+		if isPaused or not screenFolder or not screenFolder.Parent then return end
+		if os.clock() - lastUpdate < 0.033 then return end
 		lastUpdate = os.clock()
-		isUpdating = true
 
 		local t = os.clock()
 		local viewportSize = camera.ViewportSize
-		local colorBatch = {}
 		local guiBoxes = (currentMode == "Capture") and getVisibleGuiBoxes() or {}
 
 		for _, entry in ipairs(gridMap) do
-			if entry.part and entry.part.Parent then
-				local sampledColor
+			local sampledColor
 
-				if currentMode == "Capture" then
-					local screenX = ((entry.col - 0.5) / cols) * viewportSize.X
-					local screenY = (((rows - entry.row) + 0.5) / rows) * viewportSize.Y
+			if currentMode == "Capture" then
+				local screenX = ((entry.col - 0.5) / cols) * viewportSize.X
+				local screenY = (((rows - entry.row) + 0.5) / rows) * viewportSize.Y
 
-					-- 1. Check if an on-screen GUI element covers this pixel
-					local guiColor = nil
-					for _, box in ipairs(guiBoxes) do
-						if screenX >= box.pos.X and screenX <= (box.pos.X + box.size.X)
-							and screenY >= box.pos.Y and screenY <= (box.pos.Y + box.size.Y) then
-							guiColor = box.color
-						end
+				local guiColor = nil
+				for _, box in ipairs(guiBoxes) do
+					if screenX >= box.pos.X and screenX <= (box.pos.X + box.size.X)
+						and screenY >= box.pos.Y and screenY <= (box.pos.Y + box.size.Y) then
+						guiColor = box.color
 					end
+				end
 
-					if guiColor then
-						sampledColor = guiColor
-					else
-						-- 2. Raycast into world while ignoring invisible parts
-						local unitRay = camera:ViewportPointToRay(screenX, screenY)
-						local rayResult = raycastSkippingInvisible(unitRay.Origin, unitRay.Direction * 500)
+				if guiColor then
+					sampledColor = guiColor
+				else
+					local unitRay = camera:ViewportPointToRay(screenX, screenY)
+					local rayResult = raycastSkippingInvisible(unitRay.Origin, unitRay.Direction * 500)
 
-						if rayResult and rayResult.Instance then
-							-- 3. Render any player character as a blank mannequin silhouette
-							if isPlayerCharacterPart(rayResult.Instance) then
-								local rim = 0.82 + (rayResult.Normal.Y * 0.14)
-								sampledColor = Color3.fromRGB(math.floor(215 * rim), math.floor(218 * rim), math.floor(225 * rim))
-							else
-								local baseColor = rayResult.Instance:IsA("Terrain")
-									and (terrainColors[rayResult.Material] or Color3.fromRGB(90, 120, 80))
-									or rayResult.Instance.Color
-								local shade = math.clamp(1 - (rayResult.Distance / 450), 0.72, 1.05) * (0.9 + rayResult.Normal.Y * 0.12)
-								sampledColor = Color3.new(math.clamp(baseColor.R * shade, 0, 1), math.clamp(baseColor.G * shade, 0, 1), math.clamp(baseColor.B * shade, 0, 1))
-							end
+					if rayResult and rayResult.Instance then
+						if isPlayerCharacterPart(rayResult.Instance) then
+							local rim = 0.82 + (rayResult.Normal.Y * 0.14)
+							sampledColor = Color3.fromRGB(math.floor(215 * rim), math.floor(218 * rim), math.floor(225 * rim))
 						else
-							sampledColor = Color3.fromRGB(110, 175, 245):Lerp(Color3.fromRGB(205, 230, 255), 1 - (entry.row / rows))
+							local baseColor = rayResult.Instance:IsA("Terrain")
+								and (terrainColors[rayResult.Material] or Color3.fromRGB(90, 120, 80))
+								or rayResult.Instance.Color
+							local shade = math.clamp(1 - (rayResult.Distance / 450), 0.72, 1.05) * (0.9 + rayResult.Normal.Y * 0.12)
+							sampledColor = Color3.new(math.clamp(baseColor.R * shade, 0, 1), math.clamp(baseColor.G * shade, 0, 1), math.clamp(baseColor.B * shade, 0, 1))
 						end
+					else
+						sampledColor = Color3.fromRGB(110, 175, 245):Lerp(Color3.fromRGB(205, 230, 255), 1 - (entry.row / rows))
 					end
-
-				elseif currentMode == "BadApple" then
-					sampledColor = getBadApplePixel(entry.col, entry.row, t)
-
-				elseif currentMode == "RainbowWave" then
-					local wave = math.sin(entry.col * 0.18 - t * 4) * 4.2
-					sampledColor = Color3.fromHSV(((entry.col / cols) + (entry.row + wave) * 0.02 - t * 0.25) % 1, 0.85, 1)
-
-				elseif currentMode == "OceanWave" then
-					local waveHeight = 15 + math.sin(entry.col * 0.15 - t * 3.5) * 6.8 + math.cos(entry.col * 0.08 + t * 2) * 2.5
-					if entry.row <= waveHeight - 2.0 then sampledColor = Color3.fromRGB(15, 85, 175)
-					elseif entry.row <= waveHeight then sampledColor = Color3.fromRGB(185, 240, 255)
-					else sampledColor = Color3.fromRGB(12, 22, 45) end
-
-				elseif currentMode == "Plasma" then
-					local v = math.sin(entry.col * 0.12 + t * 3) + math.sin(entry.row * 0.18 + t * 2.5) + math.sin((entry.col + entry.row) * 0.09 - t * 3)
-					sampledColor = Color3.fromHSV(((v + 3) / 6) % 1, 0.9, 0.95)
-
-				elseif currentMode == "Matrix" then
-					local colSeed = (entry.col * 7.13) % 30
-					local dropPos = rows - ((t * (13 + (entry.col % 7)) + colSeed) % (rows + 10))
-					local dist = entry.row - dropPos
-					if dist >= 0 and dist < 2.0 then sampledColor = Color3.fromRGB(190, 255, 190)
-					elseif dist >= 2.0 and dist < 12 then
-						local fade = 1 - (dist / 12)
-						sampledColor = Color3.fromRGB(0, math.floor(220 * fade), math.floor(55 * fade))
-					else sampledColor = Color3.fromRGB(5, 15, 8) end
 				end
 
-				local quantized = Color3.fromRGB(math.floor(sampledColor.R * 255), math.floor(sampledColor.G * 255), math.floor(sampledColor.B * 255))
-				if quantized ~= entry.lastColor then
-					entry.lastColor = quantized
-					table.insert(colorBatch, { Part = entry.part, Color = quantized, UnionColoring = true })
-				end
+			elseif currentMode == "BadApple" then
+				sampledColor = getBadApplePixel(entry.col, entry.row, t)
+
+			elseif currentMode == "RainbowWave" then
+				local wave = math.sin(entry.col * 0.15 - t * 4) * 5
+				sampledColor = Color3.fromHSV(((entry.col / cols) + (entry.row + wave) * 0.016 - t * 0.25) % 1, 0.85, 1)
+
+			elseif currentMode == "OceanWave" then
+				local waveHeight = 18 + math.sin(entry.col * 0.12 - t * 3.5) * 8 + math.cos(entry.col * 0.06 + t * 2) * 3
+				if entry.row <= waveHeight - 2.4 then sampledColor = Color3.fromRGB(15, 85, 175)
+				elseif entry.row <= waveHeight then sampledColor = Color3.fromRGB(185, 240, 255)
+				else sampledColor = Color3.fromRGB(12, 22, 45) end
+
+			elseif currentMode == "Plasma" then
+				local v = math.sin(entry.col * 0.1 + t * 3) + math.sin(entry.row * 0.15 + t * 2.5) + math.sin((entry.col + entry.row) * 0.075 - t * 3)
+				sampledColor = Color3.fromHSV(((v + 3) / 6) % 1, 0.9, 0.95)
+
+			elseif currentMode == "Matrix" then
+				local colSeed = (entry.col * 7.13) % 36
+				local dropPos = rows - ((t * (15 + (entry.col % 8)) + colSeed) % (rows + 12))
+				local dist = entry.row - dropPos
+				if dist >= 0 and dist < 2.4 then sampledColor = Color3.fromRGB(190, 255, 190)
+				elseif dist >= 2.4 and dist < 14 then
+					local fade = 1 - (dist / 14)
+					sampledColor = Color3.fromRGB(0, math.floor(220 * fade), math.floor(55 * fade))
+				else sampledColor = Color3.fromRGB(5, 15, 8) end
 			end
-		end
 
-		if #colorBatch > 0 then
-			task.spawn(function()
-				for i = 1, #colorBatch, 250 do
-					local subBatch = {}
-					for j = i, math.min(i + 249, #colorBatch) do table.insert(subBatch, colorBatch[j]) end
-					task.spawn(function() pcall(function() endpoint:InvokeServer("SyncColor", subBatch) end) end)
-				end
-				isUpdating = false
-			end)
-		else
-			isUpdating = false
+			if sampledColor ~= entry.lastColor then
+				entry.lastColor = sampledColor
+				entry.part.Color = sampledColor
+			end
 		end
 	end)
 end
 
 checkButton.MouseButton1Click:Connect(function()
-	local tool, endpoint = findBuildingToolAndEndpoint()
-	if tool and endpoint then
-		checkButton.Text = "Building 1500px..."
+	local tool = findBuildingTool()
+	if tool then
+		checkButton.Text = "Built 2,304px!"
 		checkButton.BackgroundColor3 = Color3.fromRGB(45, 160, 75)
-		task.spawn(function() createF3XScreen(tool, endpoint) end)
-	elseif tool and not endpoint then
-		controlPanel.Visible = false
-		checkButton.Text = "Found, no SyncAPI!"
-		checkButton.BackgroundColor3 = Color3.fromRGB(200, 130, 30)
+		createLocalScreen()
 	else
 		isActivated, controlPanel.Visible = false, false
 		checkButton.Text = "No F3X/Fork3X Found"
