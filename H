@@ -1068,7 +1068,6 @@ end
 btnPresetSmall.MouseButton1Click:Connect(function() launchWithSize(32, 32, 0.35) end)
 btnPresetClassic.MouseButton1Click:Connect(function() launchWithSize(40, 24, 0.35) end)
 btnPresetLarge.MouseButton1Click:Connect(function() launchWithSize(64, 36, 0.22) end)
-btnCustomBuild.MouseButton1Click:Connect(function() launchWithSize(math.clamp(math.floor(tonumber(boxCols.Text) or 36), 8, 90), math.clamp(math.floor(tonumber(boxRows.Text) or 36), 8, 90), math.clamp(tonumber(boxStud.Text) or 0.30, 0.05, 3.0)) end)
 checkButton.MouseButton1Click:Connect(function()
 	local tool, endpoint = findBuildingToolAndEndpoint()
 	if tool and endpoint then
@@ -1081,8 +1080,3 @@ checkButton.MouseButton1Click:Connect(function()
 		checkButton.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
 	end
 end)
-
-		checkButton.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
-	end
-end)
-end
