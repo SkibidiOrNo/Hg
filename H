@@ -17,6 +17,11 @@ screenGui.ResetOnSpawn = false
 screenGui.IgnoreGuiInset = true
 screenGui.Parent = playerGui
 
+local uiScaleObj = Instance.new("UIScale")
+uiScaleObj.Scale = 1
+uiScaleObj.Parent = screenGui
+local currentGuiPct = 100
+
 local function makeDraggable(dragHandle, targetFrame)
 	local dragging, dragInput, dragStart, startPos
 	dragHandle.InputBegan:Connect(function(input)
@@ -32,12 +37,11 @@ local function makeDraggable(dragHandle, targetFrame)
 	end)
 	UserInputService.InputChanged:Connect(function(input)
 		if input == dragInput and dragging then
-			local delta = input.Position - dragStart
+			local delta = (input.Position - dragStart) / uiScaleObj.Scale
 			targetFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
 		end
 	end)
 end
-
 local function makeBtn(parent, text, size, pos, bgColor, textSize)
 	local b = Instance.new("TextButton")
 	b.Size, b.Position, b.BackgroundColor3 = size, pos, bgColor
@@ -46,11 +50,21 @@ local function makeBtn(parent, text, size, pos, bgColor, textSize)
 	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
 	return b
 end
-local mainBar = Instance.new("Frame")
-mainBar.Size, mainBar.Position, mainBar.BackgroundTransparency, mainBar.Parent = UDim2.new(0, 260, 0, 44), UDim2.new(0.5, -130, 1, -130), 1, screenGui
 
-local checkButton = makeBtn(mainBar, "Check Inventory", UDim2.new(0, 185, 0, 44), UDim2.new(0, 0, 0, 0), Color3.fromRGB(35, 35, 45), 19)
-local hideGuiBtn = makeBtn(mainBar, "Hide UI", UDim2.new(0, 68, 0, 44), UDim2.new(0, 192, 0, 0), Color3.fromRGB(55, 55, 70), 15)
+local function makeBox(parent, def, pos, size)
+	local tb = Instance.new("TextBox")
+	tb.Size, tb.Position, tb.BackgroundColor3, tb.TextColor3 = size, pos, Color3.fromRGB(16, 18, 24), Color3.new(1, 1, 1)
+	tb.Text, tb.Font, tb.TextSize, tb.Parent = def, Enum.Font.SourceSansBold, 14, parent
+	Instance.new("UICorner", tb).CornerRadius = UDim.new(0, 5)
+	return tb
+end
+
+local mainBar = Instance.new("Frame")
+mainBar.Size, mainBar.Position, mainBar.BackgroundTransparency, mainBar.Parent = UDim2.new(0, 326, 0, 44), UDim2.new(0.5, -163, 1, -130), 1, screenGui
+
+local checkButton = makeBtn(mainBar, "Check Inventory", UDim2.new(0, 165, 0, 44), UDim2.new(0, 0, 0, 0), Color3.fromRGB(35, 35, 45), 18)
+local hideGuiBtn = makeBtn(mainBar, "Hide UI", UDim2.new(0, 68, 0, 44), UDim2.new(0, 170, 0, 0), Color3.fromRGB(55, 55, 70), 14)
+local btnPanelToggle = makeBtn(mainBar, "Menu", UDim2.new(0, 56, 0, 44), UDim2.new(0, 243, 0, 0), Color3.fromRGB(50, 110, 180), 14)
 makeDraggable(checkButton, mainBar)
 
 local setupModal = Instance.new("Frame")
@@ -70,16 +84,9 @@ closeSetupBtn.MouseButton1Click:Connect(function() setupModal.Visible = false en
 
 local btnPresetSmall = makeBtn(setupModal, "Small\n24x14 (0.45)", UDim2.new(0, 95, 0, 38), UDim2.new(0, 10, 0, 36), Color3.fromRGB(50, 95, 165), 13)
 local btnPresetClassic = makeBtn(setupModal, "Classic\n40x24 (0.35)", UDim2.new(0, 96, 0, 38), UDim2.new(0, 112, 0, 36), Color3.fromRGB(45, 145, 85), 13)
-local btnPresetLarge = makeBtn(setupModal, "Large\n48x28 (0.28)", UDim2.new(0, 95, 0, 38), UDim2.new(0, 215, 0, 36), Color3.fromRGB(50, 95, 165), 13)
+local btnPresetLarge = makeBtn(setupModal, "Large\n56x32 (0.25)", UDim2.new(0, 95, 0, 38), UDim2.new(0, 215, 0, 36), Color3.fromRGB(50, 95, 165), 13)
 for _, b in ipairs({btnPresetSmall, btnPresetClassic, btnPresetLarge}) do b.ZIndex = 11 end
 
-local function makeBox(parent, def, pos, size)
-	local tb = Instance.new("TextBox")
-	tb.Size, tb.Position, tb.BackgroundColor3, tb.TextColor3 = size, pos, Color3.fromRGB(16, 18, 24), Color3.new(1, 1, 1)
-	tb.Text, tb.Font, tb.TextSize, tb.Parent = def, Enum.Font.SourceSansBold, 14, parent
-	Instance.new("UICorner", tb).CornerRadius = UDim.new(0, 5)
-	return tb
-end
 local boxCols = makeBox(setupModal, "40", UDim2.new(0, 10, 0, 104), UDim2.new(0, 94, 0, 32))
 local boxRows = makeBox(setupModal, "24", UDim2.new(0, 113, 0, 104), UDim2.new(0, 94, 0, 32))
 local boxStud = makeBox(setupModal, "0.35", UDim2.new(0, 216, 0, 104), UDim2.new(0, 94, 0, 32))
@@ -87,33 +94,54 @@ boxCols.ZIndex, boxRows.ZIndex, boxStud.ZIndex = 11, 11, 11
 local btnCustomBuild = makeBtn(setupModal, "Build Custom Screen", UDim2.new(1, -20, 0, 38), UDim2.new(0, 10, 0, 146), Color3.fromRGB(125, 75, 185), 14)
 btnCustomBuild.ZIndex = 11
 local controlPanel = Instance.new("Frame")
-controlPanel.Size, controlPanel.Position = UDim2.new(0, 340, 0, 260), UDim2.new(0.5, -170, 1, -398)
+controlPanel.Size, controlPanel.Position = UDim2.new(0, 340, 0, 336), UDim2.new(0.5, -170, 1, -474)
 controlPanel.BackgroundColor3, controlPanel.Visible, controlPanel.Parent = Color3.fromRGB(25, 25, 32), false, screenGui
 Instance.new("UICorner", controlPanel).CornerRadius = UDim.new(0, 10)
 
 local panelTitle = Instance.new("TextLabel")
-panelTitle.Size, panelTitle.BackgroundTransparency, panelTitle.Text = UDim2.new(1, 0, 0, 26), 1, "Screen Modes & Controls (Drag)"
-panelTitle.TextColor3, panelTitle.Font, panelTitle.TextSize, panelTitle.Parent = Color3.fromRGB(220, 225, 240), Enum.Font.SourceSansBold, 16, controlPanel
+panelTitle.Size, panelTitle.Position, panelTitle.BackgroundTransparency = UDim2.new(1, -36, 0, 26), UDim2.new(0, 8, 0, 0), 1
+panelTitle.Text, panelTitle.TextColor3, panelTitle.Font, panelTitle.TextSize = "Screen Controls (Drag)", Color3.fromRGB(220, 225, 240), Enum.Font.SourceSansBold, 15
+panelTitle.TextXAlignment, panelTitle.Parent = Enum.TextXAlignment.Left, controlPanel
 makeDraggable(panelTitle, controlPanel)
 
-local btnCapture = makeBtn(controlPanel, "1. Capture", UDim2.new(0, 102, 0, 32), UDim2.new(0, 10, 0, 28), Color3.fromRGB(50, 120, 200))
-local btnRainbowWave = makeBtn(controlPanel, "2. Rainbow", UDim2.new(0, 102, 0, 32), UDim2.new(0, 119, 0, 28), Color3.fromRGB(45, 45, 60))
-local btnOceanWave = makeBtn(controlPanel, "3. Ocean", UDim2.new(0, 102, 0, 32), UDim2.new(0, 228, 0, 28), Color3.fromRGB(45, 45, 60))
-local btnPlasma = makeBtn(controlPanel, "4. Plasma", UDim2.new(0, 102, 0, 32), UDim2.new(0, 10, 0, 65), Color3.fromRGB(45, 45, 60))
-local btnMatrix = makeBtn(controlPanel, "5. Matrix", UDim2.new(0, 102, 0, 32), UDim2.new(0, 119, 0, 65), Color3.fromRGB(45, 45, 60))
-local btnFire = makeBtn(controlPanel, "6. Fire", UDim2.new(0, 102, 0, 32), UDim2.new(0, 228, 0, 65), Color3.fromRGB(45, 45, 60))
-local btnKaleido = makeBtn(controlPanel, "7. Kaleido", UDim2.new(0, 102, 0, 32), UDim2.new(0, 10, 0, 102), Color3.fromRGB(45, 45, 60))
-local btnDrawMode = makeBtn(controlPanel, "8. Draw Pad", UDim2.new(0, 102, 0, 32), UDim2.new(0, 119, 0, 102), Color3.fromRGB(165, 75, 145))
-local btnChess = makeBtn(controlPanel, "9. Chess", UDim2.new(0, 102, 0, 32), UDim2.new(0, 228, 0, 102), Color3.fromRGB(140, 105, 55))
-local btnTicTacToe = makeBtn(controlPanel, "10. TicTacToe", UDim2.new(0, 102, 0, 32), UDim2.new(0, 10, 0, 139), Color3.fromRGB(55, 115, 155))
-local btnMinecraft = makeBtn(controlPanel, "11. Minecraft", UDim2.new(0, 102, 0, 32), UDim2.new(0, 119, 0, 139), Color3.fromRGB(55, 135, 65))
-local btnNotepad = makeBtn(controlPanel, "12. Notepad", UDim2.new(0, 102, 0, 32), UDim2.new(0, 228, 0, 139), Color3.fromRGB(70, 90, 130))
+makeBtn(controlPanel, "_", UDim2.new(0, 24, 0, 22), UDim2.new(1, -28, 0, 2), Color3.fromRGB(70, 75, 95), 14).MouseButton1Click:Connect(function() controlPanel.Visible = false end)
+btnPanelToggle.MouseButton1Click:Connect(function() controlPanel.Visible = not controlPanel.Visible end)
 
-local urlBox = makeBox(controlPanel, "https://example.com", UDim2.new(0, 211, 0, 32), UDim2.new(0, 10, 0, 176))
+local btnCapture = makeBtn(controlPanel, "1. Capture", UDim2.new(0, 102, 0, 30), UDim2.new(0, 10, 0, 28), Color3.fromRGB(50, 120, 200))
+local btnRainbowWave = makeBtn(controlPanel, "2. Rainbow", UDim2.new(0, 102, 0, 30), UDim2.new(0, 119, 0, 28), Color3.fromRGB(45, 45, 60))
+local btnOceanWave = makeBtn(controlPanel, "3. Ocean", UDim2.new(0, 102, 0, 30), UDim2.new(0, 228, 0, 28), Color3.fromRGB(45, 45, 60))
+local btnPlasma = makeBtn(controlPanel, "4. Plasma", UDim2.new(0, 102, 0, 30), UDim2.new(0, 10, 0, 62), Color3.fromRGB(45, 45, 60))
+local btnMatrix = makeBtn(controlPanel, "5. Matrix", UDim2.new(0, 102, 0, 30), UDim2.new(0, 119, 0, 62), Color3.fromRGB(45, 45, 60))
+local btnFire = makeBtn(controlPanel, "6. Fire", UDim2.new(0, 102, 0, 30), UDim2.new(0, 228, 0, 62), Color3.fromRGB(45, 45, 60))
+local btnKaleido = makeBtn(controlPanel, "7. Kaleido", UDim2.new(0, 102, 0, 30), UDim2.new(0, 10, 0, 96), Color3.fromRGB(45, 45, 60))
+local btnDrawMode = makeBtn(controlPanel, "8. Draw Pad", UDim2.new(0, 102, 0, 30), UDim2.new(0, 119, 0, 96), Color3.fromRGB(165, 75, 145))
+local btnChess = makeBtn(controlPanel, "9. Chess", UDim2.new(0, 102, 0, 30), UDim2.new(0, 228, 0, 96), Color3.fromRGB(140, 105, 55))
+local btnTicTacToe = makeBtn(controlPanel, "10. TicTacToe", UDim2.new(0, 102, 0, 30), UDim2.new(0, 10, 0, 130), Color3.fromRGB(55, 115, 155))
+local btnMinecraft = makeBtn(controlPanel, "11. Minecraft", UDim2.new(0, 102, 0, 30), UDim2.new(0, 119, 0, 130), Color3.fromRGB(55, 135, 65))
+local btnNotepad = makeBtn(controlPanel, "12. Notepad", UDim2.new(0, 102, 0, 30), UDim2.new(0, 228, 0, 130), Color3.fromRGB(70, 90, 130))
+
+local urlBox = makeBox(controlPanel, "https://example.com", UDim2.new(0, 211, 0, 30), UDim2.new(0, 10, 0, 164))
 urlBox.Font, urlBox.ClearTextOnFocus = Enum.Font.SourceSans, false
-local btnWebsite = makeBtn(controlPanel, "13. Website", UDim2.new(0, 102, 0, 32), UDim2.new(0, 228, 0, 176), Color3.fromRGB(45, 45, 60))
-local btnChatCmds = makeBtn(controlPanel, "Chat Cmds: OFF", UDim2.new(0, 156, 0, 34), UDim2.new(0, 10, 0, 216), Color3.fromRGB(65, 65, 85))
-local btnTogglePlay = makeBtn(controlPanel, "Stop / Pause", UDim2.new(0, 156, 0, 34), UDim2.new(0, 174, 0, 216), Color3.fromRGB(185, 55, 55))
+local btnWebsite = makeBtn(controlPanel, "13. Website", UDim2.new(0, 102, 0, 30), UDim2.new(0, 228, 0, 164), Color3.fromRGB(45, 45, 60))
+local btnLessLag = makeBtn(controlPanel, "Less Lag: OFF", UDim2.new(0, 156, 0, 30), UDim2.new(0, 10, 0, 200), Color3.fromRGB(75, 65, 125))
+local btnHideBlocks = makeBtn(controlPanel, "Hide Blocks: OFF", UDim2.new(0, 156, 0, 30), UDim2.new(0, 174, 0, 200), Color3.fromRGB(65, 95, 125))
+local btnGuiDown = makeBtn(controlPanel, "GUI -", UDim2.new(0, 44, 0, 30), UDim2.new(0, 10, 0, 236), Color3.fromRGB(55, 60, 75), 12)
+local lblGuiScale = Instance.new("TextLabel")
+lblGuiScale.Size, lblGuiScale.Position, lblGuiScale.BackgroundColor3 = UDim2.new(0, 62, 0, 30), UDim2.new(0, 57, 0, 236), Color3.fromRGB(18, 20, 26)
+lblGuiScale.Text, lblGuiScale.TextColor3, lblGuiScale.Font, lblGuiScale.TextSize, lblGuiScale.Parent = "100%", Color3.new(1, 1, 1), Enum.Font.SourceSansBold, 13, controlPanel
+Instance.new("UICorner", lblGuiScale).CornerRadius = UDim.new(0, 6)
+local btnGuiUp = makeBtn(controlPanel, "GUI +", UDim2.new(0, 44, 0, 30), UDim2.new(0, 122, 0, 236), Color3.fromRGB(55, 60, 75), 12)
+
+local btnChatCmds = makeBtn(controlPanel, "Chat Cmds: OFF", UDim2.new(0, 156, 0, 30), UDim2.new(0, 174, 0, 236), Color3.fromRGB(65, 65, 85))
+local btnTogglePlay = makeBtn(controlPanel, "Stop / Pause", UDim2.new(0, 320, 0, 34), UDim2.new(0, 10, 0, 274), Color3.fromRGB(185, 55, 55), 14)
+
+local function updateGuiScale(delta)
+	currentGuiPct = math.clamp(currentGuiPct + delta, 50, 200)
+	uiScaleObj.Scale = currentGuiPct / 100
+	lblGuiScale.Text = currentGuiPct .. "%"
+end
+btnGuiDown.MouseButton1Click:Connect(function() updateGuiScale(-10) end)
+btnGuiUp.MouseButton1Click:Connect(function() updateGuiScale(10) end)
 
 local presetButtons = {
 	Capture = btnCapture, RainbowWave = btnRainbowWave, OceanWave = btnOceanWave,
@@ -122,36 +150,40 @@ local presetButtons = {
 	Minecraft = btnMinecraft, Notepad = btnNotepad, Website = btnWebsite,
 }
 local effectIndexMap = {
-	[1] = "Capture", [2] = "RainbowWave", [3] = "OceanWave", [4] = "Plasma",
-	[5] = "Matrix", [6] = "Fire", [7] = "Kaleido", [8] = "Draw",
-	[9] = "Chess", [10] = "TicTacToe", [11] = "Minecraft", [12] = "Notepad", [13] = "Website"
+	"Capture", "RainbowWave", "OceanWave", "Plasma", "Matrix", "Fire",
+	"Kaleido", "Draw", "Chess", "TicTacToe", "Minecraft", "Notepad", "Website"
 }
+
 local isActivated, isPaused, isUiHidden, chatCmdsEnabled = false, false, false, false
+local lessLagEnabled, hideBlocksHost = false, false
 local currentMode = "Capture"
 local renderConnection = nil
 local createdParts, gridMap = {}, {}
 local webTitleText = "EXAMPLE DOMAIN - NO DATA LOADED"
-local notepadText = "HELLO ROBLOX!"
+local notepadText = "HELLO WORLD!"
 local notepadFontScale = 1
-
-local drawCanvasData = {}
+local drawFrames = { {} }
+local currentFrameIdx = 1
+local isPlayingAnim = false
+local animFps = 4
 local activeBrushColor = Color3.fromRGB(255, 50, 50)
 local isDrawingMouse = false
+local DRAW_W, DRAW_H = 24, 14
 
 local drawFrame = Instance.new("Frame")
-drawFrame.Size, drawFrame.Position = UDim2.new(0, 270, 0, 220), UDim2.new(0.04, 0, 0.16, 0)
+drawFrame.Size, drawFrame.Position = UDim2.new(0, 290, 0, 256), UDim2.new(0.04, 0, 0.14, 0)
 drawFrame.BackgroundColor3, drawFrame.Visible, drawFrame.Parent = Color3.fromRGB(22, 24, 30), false, screenGui
 Instance.new("UICorner", drawFrame).CornerRadius = UDim.new(0, 8)
 
 local drawTitle = Instance.new("TextLabel")
 drawTitle.Size, drawTitle.Position, drawTitle.BackgroundTransparency = UDim2.new(1, -110, 0, 24), UDim2.new(0, 8, 0, 2), 1
-drawTitle.Text, drawTitle.TextColor3, drawTitle.Font, drawTitle.TextSize = "Draw Pad (Drag)", Color3.new(1, 1, 1), Enum.Font.SourceSansBold, 13
+drawTitle.Text, drawTitle.TextColor3, drawTitle.Font, drawTitle.TextSize = "Draw Flipbook (Drag)", Color3.new(1, 1, 1), Enum.Font.SourceSansBold, 13
 drawTitle.TextXAlignment, drawTitle.Parent = Enum.TextXAlignment.Left, drawFrame
 makeDraggable(drawTitle, drawFrame)
 
 local btnClearDraw = makeBtn(drawFrame, "Clear", UDim2.new(0, 44, 0, 22), UDim2.new(1, -102, 0, 2), Color3.fromRGB(80, 85, 105), 11)
 local btnFillDraw = makeBtn(drawFrame, "Fill", UDim2.new(0, 30, 0, 22), UDim2.new(1, -55, 0, 2), Color3.fromRGB(50, 120, 190), 11)
-makeBtn(drawFrame, "X", UDim2.new(0, 20, 0, 22), UDim2.new(1, -22, 0, 2), Color3.fromRGB(175, 50, 50), 11).MouseButton1Click:Connect(function() drawFrame.Visible = false end)
+makeBtn(drawFrame, "_", UDim2.new(0, 20, 0, 22), UDim2.new(1, -22, 0, 2), Color3.fromRGB(70, 75, 95), 12).MouseButton1Click:Connect(function() drawFrame.Visible = false end)
 
 local paletteColors = {
 	Color3.fromRGB(255, 45, 45), Color3.fromRGB(255, 145, 25), Color3.fromRGB(255, 230, 40),
@@ -159,31 +191,67 @@ local paletteColors = {
 	Color3.fromRGB(195, 55, 255), Color3.fromRGB(255, 255, 255), Color3.fromRGB(18, 18, 22)
 }
 for i, col in ipairs(paletteColors) do
-	makeBtn(drawFrame, "", UDim2.new(0, 25, 0, 22), UDim2.new(0, 8 + (i - 1) * 28, 0, 28), col, 10).MouseButton1Click:Connect(function() activeBrushColor = col end)
+	makeBtn(drawFrame, "", UDim2.new(0, 27, 0, 22), UDim2.new(0, 8 + (i - 1) * 30, 0, 28), col, 10).MouseButton1Click:Connect(function() activeBrushColor = col end)
 end
 
+local btnPrevFrame = makeBtn(drawFrame, "<", UDim2.new(0, 24, 0, 22), UDim2.new(0, 8, 0, 54), Color3.fromRGB(55, 60, 78), 12)
+local lblFrameNum = Instance.new("TextLabel")
+lblFrameNum.Size, lblFrameNum.Position, lblFrameNum.BackgroundColor3 = UDim2.new(0, 56, 0, 22), UDim2.new(0, 34, 0, 54), Color3.fromRGB(16, 18, 24)
+lblFrameNum.Text, lblFrameNum.TextColor3, lblFrameNum.Font, lblFrameNum.TextSize, lblFrameNum.Parent = "1 / 1", Color3.new(1, 1, 1), Enum.Font.SourceSansBold, 12, drawFrame
+Instance.new("UICorner", lblFrameNum).CornerRadius = UDim.new(0, 5)
+local btnNextFrame = makeBtn(drawFrame, ">", UDim2.new(0, 24, 0, 22), UDim2.new(0, 92, 0, 54), Color3.fromRGB(55, 60, 78), 12)
+local btnAddFrame = makeBtn(drawFrame, "+Frame", UDim2.new(0, 48, 0, 22), UDim2.new(0, 120, 0, 54), Color3.fromRGB(45, 145, 85), 11)
+local btnDupFrame = makeBtn(drawFrame, "Copy", UDim2.new(0, 38, 0, 22), UDim2.new(0, 171, 0, 54), Color3.fromRGB(65, 105, 165), 11)
+local btnPlayAnim = makeBtn(drawFrame, "Play", UDim2.new(0, 68, 0, 22), UDim2.new(0, 213, 0, 54), Color3.fromRGB(165, 80, 140), 11)
+local btnFpsDown = makeBtn(drawFrame, "FPS -", UDim2.new(0, 46, 0, 22), UDim2.new(0, 8, 0, 80), Color3.fromRGB(55, 60, 78), 11)
+local lblFpsVal = Instance.new("TextLabel")
+lblFpsVal.Size, lblFpsVal.Position, lblFpsVal.BackgroundColor3 = UDim2.new(0, 74, 0, 22), UDim2.new(0, 58, 0, 80), Color3.fromRGB(16, 18, 24)
+lblFpsVal.Text, lblFpsVal.TextColor3, lblFpsVal.Font, lblFpsVal.TextSize, lblFpsVal.Parent = "Speed: 4 FPS", Color3.fromRGB(140, 220, 170), Enum.Font.SourceSansBold, 11, drawFrame
+Instance.new("UICorner", lblFpsVal).CornerRadius = UDim.new(0, 5)
+local btnFpsUp = makeBtn(drawFrame, "FPS +", UDim2.new(0, 46, 0, 22), UDim2.new(0, 136, 0, 80), Color3.fromRGB(55, 60, 78), 11)
+local btnDelFrame = makeBtn(drawFrame, "Del Frame", UDim2.new(0, 94, 0, 22), UDim2.new(0, 187, 0, 80), Color3.fromRGB(165, 55, 55), 11)
+
 local drawPadArea = Instance.new("Frame")
-drawPadArea.Size, drawPadArea.Position = UDim2.new(0, 254, 0, 156), UDim2.new(0, 8, 0, 55)
+drawPadArea.Size, drawPadArea.Position = UDim2.new(0, 274, 0, 142), UDim2.new(0, 8, 0, 106)
 drawPadArea.BackgroundColor3, drawPadArea.Parent = Color3.fromRGB(245, 247, 252), drawFrame
 
 local drawCells = {}
-local DRAW_W, DRAW_H = 20, 12
-for r = 1, DRAW_H do
-	for c = 1, DRAW_W do
-		local cell = Instance.new("TextButton")
-		cell.BorderSizePixel, cell.Size = 0, UDim2.new(1 / DRAW_W, 0, 1 / DRAW_H, 0)
-		cell.Position, cell.BackgroundColor3, cell.Text, cell.Parent = UDim2.new((c - 1) / DRAW_W, 0, (DRAW_H - r) / DRAW_H, 0), Color3.fromRGB(245, 247, 252), "", drawPadArea
-		drawCells[c .. "_" .. r] = cell
-		local function paintCell() cell.BackgroundColor3 = activeBrushColor; drawCanvasData[c .. "_" .. r] = activeBrushColor end
-		cell.MouseButton1Down:Connect(function() isDrawingMouse = true; paintCell() end)
-		cell.MouseEnter:Connect(function() if isDrawingMouse then paintCell() end end)
-	end
+local function syncDrawCanvasUi()
+	lblFrameNum.Text = currentFrameIdx .. " / " .. #drawFrames
+	local frameData = drawFrames[currentFrameIdx] or {}
+	for key, cell in pairs(drawCells) do cell.BackgroundColor3 = frameData[key] or Color3.fromRGB(245, 247, 252) end
 end
-UserInputService.InputEnded:Connect(function(inp)
-	if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then isDrawingMouse = false end
-end)
-btnClearDraw.MouseButton1Click:Connect(function() drawCanvasData = {}; for _, cell in pairs(drawCells) do cell.BackgroundColor3 = Color3.fromRGB(245, 247, 252) end end)
-btnFillDraw.MouseButton1Click:Connect(function() for r = 1, DRAW_H do for c = 1, DRAW_W do drawCanvasData[c .. "_" .. r] = activeBrushColor; drawCells[c .. "_" .. r].BackgroundColor3 = activeBrushColor end end end)
+
+local function rebuildDrawGrid(w, h)
+	DRAW_W, DRAW_H = math.clamp(w, 16, 48), math.clamp(h, 10, 30)
+	drawFrames, currentFrameIdx, drawCells = { {} }, 1, {}
+	for _, ch in ipairs(drawPadArea:GetChildren()) do ch:Destroy() end
+	for r = 1, DRAW_H do
+		for c = 1, DRAW_W do
+			local cell = Instance.new("TextButton")
+			cell.BorderSizePixel, cell.Size = 0, UDim2.new(1 / DRAW_W, 0, 1 / DRAW_H, 0)
+			cell.Position, cell.BackgroundColor3, cell.Text, cell.Parent = UDim2.new((c - 1) / DRAW_W, 0, (DRAW_H - r) / DRAW_H, 0), Color3.fromRGB(245, 247, 252), "", drawPadArea
+			drawCells[c .. "_" .. r] = cell
+			local function paintCell() cell.BackgroundColor3 = activeBrushColor; drawFrames[currentFrameIdx][c .. "_" .. r] = activeBrushColor end
+			cell.MouseButton1Down:Connect(function() isDrawingMouse = true; paintCell() end)
+			cell.MouseEnter:Connect(function() if isDrawingMouse then paintCell() end end)
+		end
+	end
+	syncDrawCanvasUi()
+end
+rebuildDrawGrid(24, 14)
+
+btnPrevFrame.MouseButton1Click:Connect(function() currentFrameIdx = (currentFrameIdx > 1) and (currentFrameIdx - 1) or #drawFrames; syncDrawCanvasUi() end)
+btnNextFrame.MouseButton1Click:Connect(function() currentFrameIdx = (currentFrameIdx % #drawFrames) + 1; syncDrawCanvasUi() end)
+btnAddFrame.MouseButton1Click:Connect(function() table.insert(drawFrames, currentFrameIdx + 1, {}); currentFrameIdx += 1; syncDrawCanvasUi() end)
+btnDupFrame.MouseButton1Click:Connect(function() local cp = {}; for k, v in pairs(drawFrames[currentFrameIdx]) do cp[k] = v end; table.insert(drawFrames, currentFrameIdx + 1, cp); currentFrameIdx += 1; syncDrawCanvasUi() end)
+btnDelFrame.MouseButton1Click:Connect(function() if #drawFrames > 1 then table.remove(drawFrames, currentFrameIdx); currentFrameIdx = math.clamp(currentFrameIdx, 1, #drawFrames); syncDrawCanvasUi() end end)
+btnPlayAnim.MouseButton1Click:Connect(function() isPlayingAnim = not isPlayingAnim; btnPlayAnim.Text = isPlayingAnim and "Stop" or "Play"; btnPlayAnim.BackgroundColor3 = isPlayingAnim and Color3.fromRGB(185, 55, 55) or Color3.fromRGB(165, 80, 140) end)
+btnFpsDown.MouseButton1Click:Connect(function() animFps = math.clamp(animFps - 1, 1, 15); lblFpsVal.Text = "Speed: " .. animFps .. " FPS" end)
+btnFpsUp.MouseButton1Click:Connect(function() animFps = math.clamp(animFps + 1, 1, 15); lblFpsVal.Text = "Speed: " .. animFps .. " FPS" end)
+UserInputService.InputEnded:Connect(function(inp) if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then isDrawingMouse = false end end)
+btnClearDraw.MouseButton1Click:Connect(function() drawFrames[currentFrameIdx] = {}; syncDrawCanvasUi() end)
+btnFillDraw.MouseButton1Click:Connect(function() for r = 1, DRAW_H do for c = 1, DRAW_W do drawFrames[currentFrameIdx][c .. "_" .. r] = activeBrushColor end end; syncDrawCanvasUi() end)
 local tttBoard = { "", "", "", "", "", "", "", "", "" }
 local tttTurn, tttStatus = "X", "X's Turn"
 local tttButtons = {}
@@ -198,13 +266,13 @@ tttHeader.Size, tttHeader.Position, tttHeader.BackgroundTransparency = UDim2.new
 tttHeader.Text, tttHeader.TextColor3, tttHeader.Font, tttHeader.TextSize = "TTT: X's Turn", Color3.new(1, 1, 1), Enum.Font.SourceSansBold, 14
 tttHeader.TextXAlignment, tttHeader.Parent = Enum.TextXAlignment.Left, tttFrame
 makeDraggable(tttHeader, tttFrame)
-makeBtn(tttFrame, "X", UDim2.new(0, 22, 0, 22), UDim2.new(1, -24, 0, 2), Color3.fromRGB(175, 50, 50), 12).MouseButton1Click:Connect(function() tttFrame.Visible = false end)
+makeBtn(tttFrame, "_", UDim2.new(0, 22, 0, 22), UDim2.new(1, -24, 0, 2), Color3.fromRGB(70, 75, 95), 13).MouseButton1Click:Connect(function() tttFrame.Visible = false end)
 
 local function checkTttWinner()
 	local wins = {{1,2,3},{4,5,6},{7,8,9},{1,4,7},{2,5,8},{3,6,9},{1,5,9},{3,5,7}}
 	for _, w in ipairs(wins) do
-		if tttBoard[w[1]] ~= "" and tttBoard[w[1]] == tttBoard[w[2]] and tttBoard[w[2]] == tttBoard[w[3]] then
-			return tttBoard[w[1]] .. " Wins!"
+		if tttBoard[w] ~= "" and tttBoard[w] == tttBoard[w] and tttBoard[w] == tttBoard[w] then
+			return tttBoard[w] .. " Wins!"
 		end
 	end
 	for i = 1, 9 do if tttBoard[i] == "" then return nil end end
@@ -248,7 +316,7 @@ chessHeader.TextXAlignment, chessHeader.Parent = Enum.TextXAlignment.Left, chess
 makeDraggable(chessHeader, chessFrame)
 
 local resetChessBtn = makeBtn(chessFrame, "Reset", UDim2.new(0, 48, 0, 22), UDim2.new(1, -76, 0, 2), Color3.fromRGB(60, 130, 80), 11)
-makeBtn(chessFrame, "X", UDim2.new(0, 22, 0, 22), UDim2.new(1, -24, 0, 2), Color3.fromRGB(175, 50, 50), 11).MouseButton1Click:Connect(function() chessFrame.Visible = false end)
+makeBtn(chessFrame, "_", UDim2.new(0, 22, 0, 22), UDim2.new(1, -24, 0, 2), Color3.fromRGB(70, 75, 95), 13).MouseButton1Click:Connect(function() chessFrame.Visible = false end)
 
 local function refreshChessGui()
 	chessHeader.Text = "Chess: " .. (chessTurn == "W" and "White" or "Black") .. " Turn"
@@ -312,7 +380,7 @@ makeDraggable(noteTitle, notepadFrame)
 
 local btnFontSize = makeBtn(notepadFrame, "Font: 1x", UDim2.new(0, 76, 0, 22), UDim2.new(1, -128, 0, 2), Color3.fromRGB(65, 115, 195), 12)
 btnFontSize.MouseButton1Click:Connect(function() notepadFontScale = (notepadFontScale % 3) + 1; btnFontSize.Text = "Font: " .. notepadFontScale .. "x" end)
-makeBtn(notepadFrame, "X", UDim2.new(0, 44, 0, 22), UDim2.new(1, -48, 0, 2), Color3.fromRGB(175, 50, 50), 12).MouseButton1Click:Connect(function() notepadFrame.Visible = false end)
+makeBtn(notepadFrame, "_", UDim2.new(0, 44, 0, 22), UDim2.new(1, -48, 0, 2), Color3.fromRGB(70, 75, 95), 13).MouseButton1Click:Connect(function() notepadFrame.Visible = false end)
 
 local noteDisplay = makeBox(notepadFrame, notepadText, UDim2.new(0, 8, 0, 28), UDim2.new(1, -16, 0, 42))
 noteDisplay.BackgroundColor3, noteDisplay.TextColor3, noteDisplay.Font, noteDisplay.ClearTextOnFocus = Color3.fromRGB(245, 247, 252), Color3.fromRGB(20, 25, 35), Enum.Font.Code, false
@@ -338,7 +406,7 @@ end
 local scaleHandle = makeBtn(notepadFrame, "↘", UDim2.new(0, 22, 0, 22), UDim2.new(1, -22, 1, -22), Color3.fromRGB(75, 130, 210), 12)
 local scaling, scaleStart, startSize = false, nil, nil
 scaleHandle.InputBegan:Connect(function(inp) if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then scaling, scaleStart, startSize = true, inp.Position, notepadFrame.Size end end)
-UserInputService.InputChanged:Connect(function(inp) if scaling and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then local d = inp.Position - scaleStart; notepadFrame.Size = UDim2.new(0, math.max(220, startSize.X.Offset + d.X), 0, math.max(160, startSize.Y.Offset + d.Y)) end end)
+UserInputService.InputChanged:Connect(function(inp) if scaling and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then local d = (inp.Position - scaleStart) / uiScaleObj.Scale; notepadFrame.Size = UDim2.new(0, math.max(220, startSize.X.Offset + d.X), 0, math.max(160, startSize.Y.Offset + d.Y)) end end)
 UserInputService.InputEnded:Connect(function(inp) if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then scaling = false end end)
 local mcActionFrame = Instance.new("Frame")
 mcActionFrame.Size, mcActionFrame.Position, mcActionFrame.BackgroundTransparency, mcActionFrame.Visible, mcActionFrame.Parent = UDim2.new(0, 216, 0, 210), UDim2.new(1, -305, 1, -295), 1, false, screenGui
@@ -389,7 +457,7 @@ end
 
 local function castVoxelRay(ox, oy, oz, dx, dy, dz)
 	local prevX, prevY, prevZ = math.floor(ox), math.floor(oy), math.floor(oz)
-	for dist = 0.4, 11.5, 0.28 do
+	for dist = 0.4, 11.5, 0.25 do
 		local bx, by, bz = math.floor(ox + dx * dist), math.floor(oy + dy * dist), math.floor(oz + dz * dist)
 		if bx >= 1 and bx <= 8 and by >= 1 and by <= 8 and bz >= 1 and bz <= 8 then
 			local blk = getBlock(bx, by, bz)
@@ -400,30 +468,42 @@ local function castVoxelRay(ox, oy, oz, dx, dy, dz)
 	return nil
 end
 
-local function mcMine()
-	local dx, dy, dz = getLookVector()
-	local blk, bx, by, bz = castVoxelRay(mcCam.x, mcCam.y, mcCam.z, dx, dy, dz)
-	if blk and by >= 1 then setBlock(bx, by, bz, nil) end
-end
-local function mcPlace()
-	local dx, dy, dz = getLookVector()
-	local blk, _, _, _, px, py, pz = castVoxelRay(mcCam.x, mcCam.y, mcCam.z, dx, dy, dz)
-	if blk and px >= 1 and px <= 8 and py >= 1 and py <= 8 and pz >= 1 and pz <= 8 and not getBlock(px, py, pz) then
-		setBlock(px, py, pz, mcSlots[selectedSlot].id)
-	end
-end
+local function mcMine() local dx, dy, dz = getLookVector(); local blk, bx, by, bz = castVoxelRay(mcCam.x, mcCam.y, mcCam.z, dx, dy, dz); if blk and by >= 1 then setBlock(bx, by, bz, nil) end end
+local function mcPlace() local dx, dy, dz = getLookVector(); local blk, _, _, _, px, py, pz = castVoxelRay(mcCam.x, mcCam.y, mcCam.z, dx, dy, dz); if blk and px >= 1 and px <= 8 and py >= 1 and py <= 8 and pz >= 1 and pz <= 8 and not getBlock(px, py, pz) then setBlock(px, py, pz, mcSlots[selectedSlot].id) end end
 local function mcJump() if mcCam.grounded then mcCam.vy = 7.2; mcCam.grounded = false end end
 
-btnLeftClick.MouseButton1Click:Connect(mcMine)
-btnRightClick.MouseButton1Click:Connect(mcPlace)
-btnMcJump.MouseButton1Click:Connect(mcJump)
-
+btnLeftClick.MouseButton1Click:Connect(mcMine); btnRightClick.MouseButton1Click:Connect(mcPlace); btnMcJump.MouseButton1Click:Connect(mcJump)
 local lookingUp, lookingDown, turningLeft, turningRight = false, false, false, false
 btnLookUp.InputBegan:Connect(function() lookingUp = true end); btnLookUp.InputEnded:Connect(function() lookingUp = false end)
 btnLookDown.InputBegan:Connect(function() lookingDown = true end); btnLookDown.InputEnded:Connect(function() lookingDown = false end)
 btnTurnLeft.InputBegan:Connect(function() turningLeft = true end); btnTurnLeft.InputEnded:Connect(function() turningLeft = false end)
 btnTurnRight.InputBegan:Connect(function() turningRight = true end); btnTurnRight.InputEnded:Connect(function() turningRight = false end)
 
+local function applyHostBlockVisibility()
+	local mod = hideBlocksHost and 1 or 0
+	for _, entry in ipairs(gridMap) do if entry.part and entry.part.Parent then entry.part.LocalTransparencyModifier = mod end end
+end
+
+btnHideBlocks.MouseButton1Click:Connect(function()
+	hideBlocksHost = not hideBlocksHost
+	btnHideBlocks.Text = hideBlocksHost and "Hide Blocks: ON" or "Hide Blocks: OFF"
+	btnHideBlocks.BackgroundColor3 = hideBlocksHost and Color3.fromRGB(45, 160, 85) or Color3.fromRGB(65, 95, 125)
+	applyHostBlockVisibility()
+end)
+
+btnLessLag.MouseButton1Click:Connect(function()
+	lessLagEnabled = not lessLagEnabled
+	btnLessLag.Text = lessLagEnabled and "Less Lag: ON" or "Less Lag: OFF"
+	btnLessLag.BackgroundColor3 = lessLagEnabled and Color3.fromRGB(45, 160, 85) or Color3.fromRGB(75, 65, 125)
+	if lessLagEnabled then
+		task.spawn(function()
+			for _, obj in ipairs(workspace:GetDescendants()) do
+				if obj:IsA("BasePart") then obj.Material = Enum.Material.SmoothPlastic; obj.CastShadow = false
+				elseif obj:IsA("Texture") or obj:IsA("Decal") then obj.Transparency = 1 end
+			end
+		end)
+	end
+end)
 local function setMode(newMode)
 	currentMode = newMode
 	notepadFrame.Visible = (newMode == "Notepad" and not isUiHidden)
@@ -450,11 +530,7 @@ btnChess.MouseButton1Click:Connect(function() setMode("Chess") end)
 btnTicTacToe.MouseButton1Click:Connect(function() setMode("TicTacToe") end)
 btnMinecraft.MouseButton1Click:Connect(function() setMode("Minecraft") end)
 btnNotepad.MouseButton1Click:Connect(function() setMode("Notepad") end)
-btnTogglePlay.MouseButton1Click:Connect(function()
-	isPaused = not isPaused
-	btnTogglePlay.Text = isPaused and "Reactivate" or "Stop / Pause"
-	btnTogglePlay.BackgroundColor3 = isPaused and Color3.fromRGB(45, 160, 75) or Color3.fromRGB(185, 55, 55)
-end)
+btnTogglePlay.MouseButton1Click:Connect(function() isPaused = not isPaused; btnTogglePlay.Text = isPaused and "Reactivate" or "Stop / Pause"; btnTogglePlay.BackgroundColor3 = isPaused and Color3.fromRGB(45, 160, 75) or Color3.fromRGB(185, 55, 55) end)
 
 local function sendChatFromPlayer(msg)
 	pcall(function()
@@ -483,19 +559,17 @@ end
 
 for _, p in ipairs(Players:GetPlayers()) do p.Chatted:Connect(handleChatCommand) end
 Players.PlayerAdded:Connect(function(p) p.Chatted:Connect(handleChatCommand) end)
-
 btnChatCmds.MouseButton1Click:Connect(function()
 	chatCmdsEnabled = not chatCmdsEnabled
 	btnChatCmds.Text = chatCmdsEnabled and "Chat Cmds: ON" or "Chat Cmds: OFF"
 	btnChatCmds.BackgroundColor3 = chatCmdsEnabled and Color3.fromRGB(45, 160, 85) or Color3.fromRGB(65, 65, 85)
 	if chatCmdsEnabled then sendChatFromPlayer("screen commands\nChange effect (number from 1 to 13)") end
 end)
-
 hideGuiBtn.MouseButton1Click:Connect(function()
 	isUiHidden = not isUiHidden
 	hideGuiBtn.Text = isUiHidden and "Show UI" or "Hide UI"
 	hideGuiBtn.BackgroundColor3 = isUiHidden and Color3.fromRGB(50, 120, 200) or Color3.fromRGB(55, 55, 70)
-	checkButton.Visible = not isUiHidden
+	checkButton.Visible, btnPanelToggle.Visible = not isUiHidden, not isUiHidden
 	controlPanel.Visible = (not isUiHidden and isActivated)
 	notepadFrame.Visible = (not isUiHidden and currentMode == "Notepad")
 	drawFrame.Visible = (not isUiHidden and currentMode == "Draw")
@@ -516,11 +590,10 @@ btnWebsite.MouseButton1Click:Connect(function()
 			local title = string.match(body, "<title>(.-)</title>") or ""
 			local stripped = string.gsub(string.gsub(body, "<[^>]+>", " "), "%s+", " ")
 			webTitleText = string.upper((title ~= "" and (title .. "  |  ") or "") .. string.sub(stripped, 1, 140))
-		else
-			webTitleText = "SITE BLOCKED OR HTTP DISABLED: " .. string.upper(targetUrl)
-		end
+		else webTitleText = "SITE BLOCKED OR HTTP DISABLED: " .. string.upper(targetUrl) end
 	end)
 end)
+
 local targetKeywords = { "building tools", "f3x", "fork3x", "forkf3x", "fork", "btools" }
 local function findBuildingToolAndEndpoint()
 	for _, keyword in ipairs(targetKeywords) do
@@ -539,37 +612,36 @@ local function findBuildingToolAndEndpoint()
 end
 
 local font5x7 = {
-	["A"]={"01110","10001","10001","11111","10001","10001","10001"}, ["B"]={"11110","10001","10001","11110","10001","10001","11110"},
-	["C"]={"01111","10000","10000","10000","10000","10000","01111"}, ["D"]={"11110","10001","10001","10001","10001","10001","11110"},
-	["E"]={"11111","10000","10000","11110","10000","10000","11111"}, ["F"]={"11111","10000","10000","11110","10000","10000","10000"},
-	["G"]={"01111","10000","10000","10111","10001","10001","01111"}, ["H"]={"10001","10001","10001","11111","10001","10001","10001"},
-	["I"]={"11111","00100","00100","00100","00100","00100","11111"}, ["J"]={"00111","00010","00010","00010","10010","10010","01100"},
-	["K"]={"10001","10010","10100","11000","10100","10010","10001"}, ["L"]={"10000","10000","10000","10000","10000","10000","11111"},
-	["M"]={"10001","11011","10101","10001","10001","10001","10001"}, ["N"]={"10001","11001","10101","10011","10001","10001","10001"},
-	["O"]={"01110","10001","10001","10001","10001","10001","01110"}, ["P"]={"11110","10001","10001","11110","10000","10000","10000"},
-	["Q"]={"01110","10001","10001","10001","10101","10010","01101"}, ["R"]={"11110","10001","10001","11110","10100","10010","10001"},
-	["S"]={"01111","10000","10000","01110","00001","00001","11110"}, ["T"]={"11111","00100","00100","00100","00100","00100","00100"},
-	["U"]={"10001","10001","10001","10001","10001","10001","01110"}, ["V"]={"10001","10001","10001","10001","10001","01010","00100"},
-	["W"]={"10001","10001","10001","10001","10101","11011","10001"}, ["X"]={"10001","10001","01010","00100","01010","10001","10001"},
-	["Y"]={"10001","10001","01010","00100","00100","00100","00100"}, ["Z"]={"11111","00001","00010","00100","01000","10000","11111"},
-	["0"]={"01110","10001","10011","10101","11001","10001","01110"}, ["1"]={"00100","01100","00100","00100","00100","00100","01110"},
-	["2"]={"01110","10001","00001","00110","01000","10000","11111"}, ["3"]={"11110","00001","00001","01110","00001","00001","11110"},
-	["4"]={"00010","00110","01010","10010","11111","00010","00010"}, ["5"]={"11111","10000","11110","00001","00001","10001","01110"},
-	["6"]={"01110","10000","10000","11110","10001","10001","01110"}, ["7"]={"11111","00001","00010","00100","01000","01000","01000"},
-	["8"]={"01110","10001","10001","01110","10001","10001","01110"}, ["9"]={"01110","10001","10001","01111","00001","00001","01110"},
-	["!"]={"00100","00100","00100","00100","00100","00000","00100"}, ["."]={"00000","00000","00000","00000","00000","01100","01100"},
-	["-"]={"00000","00000","00000","11111","00000","00000","00000"}, [":"]={"00000","01100","01100","00000","01100","01100","00000"},
-	["/"]={"00001","00010","00010","00100","01000","01000","10000"}, ["|"]={"00100","00100","00100","00100","00100","00100","00100"},
-	[" "]={"00000","00000","00000","00000","00000","00000","00000"},
-}
-local function createF3XScreen(tool, endpoint, customCols, customRows, customPixelSize)
-	setupModal.Visible = false
-	if renderConnection then renderConnection:Disconnect(); renderConnection = nil end
+	["A"]={"01110","10001","10001","1
+end
+	end
+	return nil, nil
+end
 
-	if #createdParts > 0 then
-		for i = 1, #createdParts, 250 do
-			local chunk = {}
-			for j = i, math.min(i + 249, #createdParts) do table.insert(chunk, createdParts[j]) end
+local font5x7 = {
+	["A"]={"01110","10001","10001","11111","10001","10001","10001"}, ["B"]={"11110","10001","10001","11110","10001","10001","11110"},
+["C"]={"01111","10000","10000","10000","10000","10000","01111"}, ["D"]={"11110","10001","10001","10001","10001","10001","11110"},
+["E"]={"11111","10000","10000","11110","10000","10000","11111"}, ["F"]={"11111","10000","10000","11110","10000","10000","10000"},
+["G"]={"01111","10000","10000","10111","10001","10001","01111"}, ["H"]={"10001","10001","10001","11111","10001","10001","10001"},
+["I"]={"11111","00100","00100","00100","00100","00100","11111"}, ["J"]={"00111","00010","00010","00010","10010","10010","01100"},
+["K"]={"10001","10010","10100","11000","10100","10010","10001"}, ["L"]={"10000","10000","10000","10000","10000","10000","11111"},
+["M"]={"10001","11011","10101","10001","10001","10001","10001"}, ["N"]={"10001","11001","10101","10011","10001","10001","10001"},
+["O"]={"01110","10001","10001","10001","10001","10001","01110"}, ["P"]={"11110","10001","10001","11110","10000","10000","10000"},
+["Q"]={"01110","10001","10001","10001","10101","10010","01101"}, ["R"]={"11110","10001","10001","11110","10100","10010","10001"},
+["S"]={"01111","10000","10000","01110","00001","00001","11110"}, ["T"]={"11111","00100","00100","00100","00100","00100","00100"},
+["U"]={"10001","10001","10001","10001","10001","10001","01110"}, ["V"]={"10001","10001","10001","10001","10001","01010","00100"},
+["W"]={"10001","10001","10001","10001","10101","11011","10001"}, ["X"]={"10001","10001","01010","00100","01010","10001","10001"},
+["Y"]={"10001","10001","01010","00100","00100","00100","00100"}, ["Z"]={"11111","00001","00010","00100","01000","10000","11111"},
+["0"]={"01110","10001","10011","10101","11001","10001","01110"}, ["1"]={"00100","01100","00100","00100","00100","00100","01110"},
+["2"]={"01110","10001","00001","00110","01000","10000","11111"}, ["3"]={"11110","00001","00001","01110","00001","00001","11110"},
+["4"]={"00010","00110","01010","10010","11111","00010","00010"}, ["5"]={"11111","10000","11110","00001","00001","10001","01110"},
+["6"]={"01110","10000","10000","11110","10001","10001","01110"}, ["7"]={"11111","00001","00010","00100","01000","01000","01000"},
+["8"]={"01110","10001","10001","01110","10001","10001","01110"}, ["9"]={"01110","10001","10001","01111","00001","00001","01110"},
+["!"]={"00100","00100","00100","00100","00100","00000","00100"}, ["."]={"00000","00000","00000","00000","00000","01100","01100"},
+["-"]={"00000","00000","00000","11111","00000","00000","00000"}, [":"]={"00000","01100","01100","00000","01100","01100","00000"},
+["/"]={"00001","00010","00010","00100","01000","01000","10000"}, ["|"]={"00100","00100","00100","00100","00100","00100","00100"},
+[" "]={"00000","00000","00000","00000","00000","00000","00000"},
+}
 			pcall(function() endpoint:InvokeServer("Remove", chunk) end)
 		end
 		createdParts = {}
@@ -580,8 +652,9 @@ local function createF3XScreen(tool, endpoint, customCols, customRows, customPix
 	local rootPart = character:WaitForChild("HumanoidRootPart")
 	local cols, rows, pixelSize = customCols or 40, customRows or 24, customPixelSize or 0.35
 	panelTitle.Text = cols .. "x" .. rows .. " (" .. pixelSize .. " stud) Screen"
-	local screenOrigin = rootPart.CFrame * CFrame.new(0, 1.5, -16)
+	rebuildDrawGrid(cols, rows)
 
+	local screenOrigin = rootPart.CFrame * CFrame.new(0, 1.5, -16)
 	local coords = {}
 	for r = 1, rows do
 		for c = 1, cols do
@@ -601,11 +674,9 @@ local function createF3XScreen(tool, endpoint, customCols, customRows, customPix
 			task.spawn(function()
 				local spawnPos = info.cframe * CFrame.new(0, 50, 0)
 				local ok, part = pcall(function() return endpoint:InvokeServer("CreatePart", "Normal", spawnPos, workspace) end)
-				if not ok or not part then
-					task.wait(0.15)
-					ok, part = pcall(function() return endpoint:InvokeServer("CreatePart", "Normal", spawnPos, workspace) end)
-				end
+				if not ok or not part then task.wait(0.15); ok, part = pcall(function() return endpoint:InvokeServer("CreatePart", "Normal", spawnPos, workspace) end) end
 				if ok and part then
+					if hideBlocksHost then part.LocalTransparencyModifier = 1 end
 					table.insert(createdParts, part)
 					table.insert(gridMap, { part = part, row = info.row, col = info.col, cframe = info.cframe, lastColor = Color3.new(-1, -1, -1) })
 				end
@@ -616,223 +687,3 @@ local function createF3XScreen(tool, endpoint, customCols, customRows, customPix
 		while doneInWave < targetInWave and (os.clock() - t0 < 3) do task.wait() end
 		task.wait(0.05)
 	end
-	for i = 1, #gridMap, 250 do
-		local resizeBatch, anchorBatch, collisionBatch, materialBatch = {}, {}, {}, {}
-		for j = i, math.min(i + 249, #gridMap) do
-			local entry = gridMap[j]
-			table.insert(anchorBatch, { Part = entry.part, Anchored = true })
-			table.insert(collisionBatch, { Part = entry.part, CanCollide = false })
-			table.insert(materialBatch, { Part = entry.part, Material = Enum.Material.SmoothPlastic })
-			table.insert(resizeBatch, { Part = entry.part, CFrame = entry.cframe, Size = Vector3.new(pixelSize, pixelSize, pixelSize) })
-		end
-		pcall(function() endpoint:InvokeServer("SyncAnchor", anchorBatch) end)
-		pcall(function() endpoint:InvokeServer("SyncCollision", collisionBatch) end)
-		pcall(function() endpoint:InvokeServer("SyncMaterial", materialBatch) end)
-		pcall(function() endpoint:InvokeServer("SyncResize", resizeBatch) end)
-	end
-
-	isActivated, isPaused = true, false
-	btnTogglePlay.Text = "Stop / Pause"
-	btnTogglePlay.BackgroundColor3 = Color3.fromRGB(185, 55, 55)
-	if not isUiHidden then controlPanel.Visible = true end
-
-	local excludeList = { character }
-	for _, p in ipairs(createdParts) do table.insert(excludeList, p) end
-	local rayParams = RaycastParams.new()
-	rayParams.FilterType = Enum.RaycastFilterType.Exclude
-	rayParams.FilterDescendantsInstances = excludeList
-
-	local terrainColors = {
-		[Enum.Material.Water] = Color3.fromRGB(45, 130, 190), [Enum.Material.Grass] = Color3.fromRGB(75, 135, 65),
-		[Enum.Material.Sand] = Color3.fromRGB(215, 195, 145), [Enum.Material.Rock] = Color3.fromRGB(115, 115, 115),
-		[Enum.Material.Snow] = Color3.fromRGB(240, 245, 250),
-	}
-	local blockPalette = {
-		grass = Color3.fromRGB(85, 165, 65), dirt = Color3.fromRGB(135, 95, 60),
-		stone = Color3.fromRGB(125, 125, 130), wood = Color3.fromRGB(110, 75, 40), leaf = Color3.fromRGB(45, 135, 45),
-	}
-
-	local lastUpdate, isUpdating = 0, false
-	renderConnection = RunService.Heartbeat:Connect(function(dt)
-		if currentMode == "Minecraft" and not isPaused then
-			if lookingUp then mcCam.pitch = math.clamp(mcCam.pitch + dt * 1.2, -1.1, 1.1) end
-			if lookingDown then mcCam.pitch = math.clamp(mcCam.pitch - dt * 1.2, -1.1, 1.1) end
-			if turningLeft then mcCam.yaw -= dt * 1.65 end
-			if turningRight then mcCam.yaw += dt * 1.65 end
-			local curChar = player.Character
-			local hum = curChar and curChar:FindFirstChildOfClass("Humanoid")
-			local moveDir = hum and hum.MoveDirection or Vector3.zero
-			if moveDir.Magnitude > 0.1 then
-				local camLook, camRight = camera.CFrame.LookVector, camera.CFrame.RightVector
-				local flatFwd = Vector3.new(camLook.X, 0, camLook.Z).Unit
-				local flatRight = Vector3.new(camRight.X, 0, camRight.Z).Unit
-				local fwdWalk, strafeWalk = moveDir:Dot(flatFwd) * dt * 2.8, moveDir:Dot(flatRight) * dt * 2.5
-				local rgtX, rgtZ = -math.sin(mcCam.yaw), math.cos(mcCam.yaw)
-				mcCam.x = math.clamp(mcCam.x + math.cos(mcCam.yaw) * fwdWalk + rgtX * strafeWalk, 1.2, 7.8)
-				mcCam.z = math.clamp(mcCam.z + math.sin(mcCam.yaw) * fwdWalk + rgtZ * strafeWalk, 1.2, 7.8)
-			end
-			mcCam.vy -= 18 * dt; mcCam.y += mcCam.vy * dt
-			local gx, gz = math.clamp(math.floor(mcCam.x), 1, 8), math.clamp(math.floor(mcCam.z), 1, 8)
-			local groundY = PLAYER_EYE_HEIGHT
-			for y = 8, 1, -1 do if getBlock(gx, y, gz) then groundY = y + PLAYER_EYE_HEIGHT; break end end
-			if mcCam.y <= groundY then mcCam.y = groundY; mcCam.vy = 0; mcCam.grounded = true end
-		end
-		if isPaused or isUpdating or (os.clock() - lastUpdate < 0.085) then return end
-		lastUpdate = os.clock()
-		isUpdating = true
-
-		local t = os.clock()
-		local viewportSize = camera.ViewportSize
-		local colorBatch = {}
-		local fwdX, fwdY, fwdZ = getLookVector()
-		local rightX, rightZ = -math.sin(mcCam.yaw), math.cos(mcCam.yaw)
-		local midCol, midRow = math.floor(cols / 2), math.floor(rows / 2)
-
-		for _, entry in ipairs(gridMap) do
-			if entry.part and entry.part.Parent then
-				local sampledColor
-
-				if currentMode == "Capture" then
-					local unitRay = camera:ViewportPointToRay(((entry.col - 0.5) / cols) * viewportSize.X, (((rows - entry.row) + 0.5) / rows) * viewportSize.Y)
-					local rayResult = workspace:Raycast(unitRay.Origin, unitRay.Direction * 500, rayParams)
-					if rayResult and rayResult.Instance then
-						local baseColor = rayResult.Instance:IsA("Terrain") and (terrainColors[rayResult.Material] or Color3.fromRGB(90, 120, 80)) or rayResult.Instance.Color
-						local shade = math.clamp(1 - (rayResult.Distance / 450), 0.72, 1.05) * (0.9 + rayResult.Normal.Y * 0.12)
-						sampledColor = Color3.new(math.clamp(baseColor.R * shade, 0, 1), math.clamp(baseColor.G * shade, 0, 1), math.clamp(baseColor.B * shade, 0, 1))
-					else
-						sampledColor = Color3.fromRGB(110, 175, 245):Lerp(Color3.fromRGB(205, 230, 255), 1 - (entry.row / rows))
-					end
-
-				elseif currentMode == "Draw" then
-					local dc = math.clamp(math.ceil((entry.col / cols) * DRAW_W), 1, DRAW_W)
-					local dr = math.clamp(math.ceil((entry.row / rows) * DRAW_H), 1, DRAW_H)
-					sampledColor = drawCanvasData[dc .. "_" .. dr] or Color3.fromRGB(245, 247, 252)
-
-				elseif currentMode == "TicTacToe" then
-					sampledColor = Color3.fromRGB(240, 244, 250)
-					local gx, gy = math.floor(((entry.col - 1) / cols) * 3) + 1, 3 - math.floor(((entry.row - 1) / rows) * 3)
-					local isGridLine = (math.abs((entry.col / cols) - 1/3) < (0.6 / cols)) or (math.abs((entry.col / cols) - 2/3) < (0.6 / cols))
-						or (math.abs((entry.row / rows) - 1/3) < (0.6 / rows)) or (math.abs((entry.row / rows) - 2/3) < (0.6 / rows))
-					if isGridLine then
-						sampledColor = Color3.fromRGB(25, 30, 45)
-					else
-						local mark = tttBoard[(gy - 1) * 3 + gx]
-						local lx, ly = (((entry.col - 1) / cols) * 3) % 1, (((entry.row - 1) / rows) * 3) % 1
-						if mark == "X" and lx > 0.18 and lx < 0.82 and ly > 0.18 and ly < 0.82 then
-							if math.abs(lx - ly) < 0.14 or math.abs((1 - lx) - ly) < 0.14 then sampledColor = Color3.fromRGB(215, 45, 45) end
-						elseif mark == "O" then
-							local dist = math.sqrt((lx - 0.5)^2 + (ly - 0.5)^2)
-							if dist > 0.2 and dist < 0.34 then sampledColor = Color3.fromRGB(40, 110, 220) end
-						end
-					end
-
-				elseif currentMode == "Chess" then
-					local br = math.clamp(math.ceil((entry.row / rows) * 8), 1, 8)
-					local bc = math.clamp(math.ceil((entry.col / cols) * 8), 1, 8)
-					sampledColor = ((br + bc) % 2 == 1) and Color3.fromRGB(225, 200, 160) or Color3.fromRGB(130, 90, 55)
-					if selectedSquare and selectedSquare.r == br and selectedSquare.c == bc then sampledColor = Color3.fromRGB(85, 195, 95) end
-					local piece = chessBoard[br] and chessBoard[br][bc] or ""
-					if piece ~= "" then
-						local lx, ly = (((entry.col - 1) / cols) * 8) % 1, (((entry.row - 1) / rows) * 8) % 1
-						if lx > 0.24 and lx < 0.76 and ly > 0.22 and ly < 0.78 then
-							sampledColor = (string.sub(piece, 1, 1) == "W") and Color3.fromRGB(250, 250, 255) or Color3.fromRGB(20, 20, 26)
-						end
-					end
-				elseif currentMode == "Minecraft" then
-					local u, v = (((entry.col - 0.5) / cols) * 2 - 1) * 1.15, (((entry.row - 0.5) / rows) * 2 - 1) * 0.75
-					local blk, _, _, _, _, _, _, shade = castVoxelRay(mcCam.x, mcCam.y, mcCam.z, fwdX + rightX * u, fwdY + v, fwdZ + rightZ * u)
-					sampledColor = blk and Color3.new(math.min(1, blockPalette[blk].R * shade), math.min(1, blockPalette[blk].G * shade), math.min(1, blockPalette[blk].B * shade)) or Color3.fromRGB(120, 185, 250)
-					if entry.col == midCol and entry.row == midRow then sampledColor = Color3.new(1, 1, 1) end
-
-				elseif currentMode == "Notepad" then
-					sampledColor = Color3.fromRGB(245, 247, 252)
-					local sc = notepadFontScale
-					local cellH, cellW = 8 * sc, 6 * sc
-					local lineIdx, fontRow = math.floor((rows - entry.row) / cellH), math.floor(((rows - entry.row) % cellH) / sc) + 1
-					local charSlot, charCol = math.floor((entry.col - 2) / cellW), math.floor(((entry.col - 2) % cellW) / sc) + 1
-					local charsPerLine = math.max(1, math.floor((cols - 2) / cellW))
-					local strIdx = lineIdx * charsPerLine + charSlot + 1
-					if fontRow >= 1 and fontRow <= 7 and charCol >= 1 and charCol <= 5 and charSlot >= 0 and charSlot < charsPerLine and strIdx <= #notepadText then
-						local glyph = font5x7[string.sub(notepadText, strIdx, strIdx)] or font5x7[" "]
-						if string.sub(glyph[fontRow], charCol, charCol) == "1" then sampledColor = Color3.fromRGB(20, 25, 40) end
-					end
-
-				elseif currentMode == "Website" then
-					if entry.row >= rows - 3 then sampledColor = (entry.col <= 6) and Color3.fromRGB(220, 75, 75) or Color3.fromRGB(45, 50, 65)
-					else
-						sampledColor = Color3.fromRGB(245, 247, 252)
-						local mid = math.floor(rows * 0.5)
-						if entry.row >= mid - 3 and entry.row <= mid + 3 then
-							local fontRow, scrollX = (mid + 4) - entry.row, entry.col + math.floor(t * 10)
-							local charIdx, charCol = math.floor((scrollX - 1) / 6) % math.max(1, #webTitleText) + 1, ((scrollX - 1) % 6) + 1
-							if charCol <= 5 then
-								local glyph = font5x7[string.sub(webTitleText, charIdx, charIdx)] or font5x7[" "]
-								if string.sub(glyph[fontRow], charCol, charCol) == "1" then sampledColor = Color3.fromRGB(20, 30, 55) end
-							end
-						end
-					end
-
-				elseif currentMode == "Fire" then
-					local heat = math.clamp(1.12 - (entry.row / rows) + math.sin(entry.col * 0.45 + t * 11) * 0.14, 0, 1)
-					sampledColor = Color3.fromHSV(heat * 0.12, 0.95, heat)
-
-				elseif currentMode == "Kaleido" then
-					local nx, ny = (entry.col / cols) * 2 - 1, (entry.row / rows) * 2 - 1
-					sampledColor = Color3.fromHSV((math.sqrt(nx^2 + ny^2) * 0.6 + math.abs(((math.atan2(ny, nx) * 3 + t * 1.5) % 3.14) - 1.57) * 0.4 - t * 0.25) % 1, 0.9, 1)
-
-				elseif currentMode == "RainbowWave" then
-					sampledColor = Color3.fromHSV(((entry.col / cols) + (entry.row + math.sin(entry.col * 0.2 - t * 4) * 3.5) * 0.025 - t * 0.25) % 1, 0.85, 1)
-
-				elseif currentMode == "OceanWave" then
-					local wh = (rows * 0.5) + math.sin(entry.col * 0.18 - t * 3.5) * (rows * 0.22)
-					sampledColor = (entry.row <= wh - 1.6) and Color3.fromRGB(15, 85, 175) or ((entry.row <= wh) and Color3.fromRGB(185, 240, 255) or Color3.fromRGB(12, 22, 45))
-
-				elseif currentMode == "Plasma" then
-					sampledColor = Color3.fromHSV(((math.sin(entry.col * 0.15 + t * 3) + math.sin(entry.row * 0.22 + t * 2.5) + 2) / 4) % 1, 0.9, 0.95)
-
-				elseif currentMode == "Matrix" then
-					local dropPos = rows - ((t * (11 + (entry.col % 6)) + (entry.col * 7.13) % rows) % (rows + 8))
-					local dist = entry.row - dropPos
-					sampledColor = (dist >= 0 and dist < 1.6) and Color3.fromRGB(190, 255, 190) or ((dist >= 1.6 and dist < 10) and Color3.fromRGB(0, math.floor(220 * (1 - dist / 10)), 50) or Color3.fromRGB(5, 15, 8))
-				end
-
-				local quantized = Color3.fromRGB(math.floor(sampledColor.R * 255), math.floor(sampledColor.G * 255), math.floor(sampledColor.B * 255))
-				if quantized ~= entry.lastColor then
-					entry.lastColor = quantized
-					table.insert(colorBatch, { Part = entry.part, Color = quantized, UnionColoring = true })
-				end
-			end
-		end
-
-		if #colorBatch > 0 then
-			task.spawn(function()
-				for i = 1, #colorBatch, 250 do
-					local subBatch = {}
-					for j = i, math.min(i + 249, #colorBatch) do table.insert(subBatch, colorBatch[j]) end
-					task.spawn(function() pcall(function() endpoint:InvokeServer("SyncColor", subBatch) end) end)
-				end
-				isUpdating = false
-			end)
-		else isUpdating = false end
-	end)
-end
-
-local function launchWithSize(c, r, s)
-	local tool, endpoint = findBuildingToolAndEndpoint()
-	if tool and endpoint then
-		checkButton.Text = "Building Screen..."
-		checkButton.BackgroundColor3 = Color3.fromRGB(45, 160, 75)
-		task.spawn(function() createF3XScreen(tool, endpoint, c, r, s); checkButton.Text = "Check Inventory"; checkButton.BackgroundColor3 = Color3.fromRGB(35, 35, 45) end)
-	end
-end
-
-btnPresetSmall.MouseButton1Click:Connect(function() launchWithSize(24, 14, 0.45) end)
-btnPresetClassic.MouseButton1Click:Connect(function() launchWithSize(40, 24, 0.35) end)
-btnPresetLarge.MouseButton1Click:Connect(function() launchWithSize(48, 28, 0.28) end)
-btnCustomBuild.MouseButton1Click:Connect(function() launchWithSize(math.clamp(math.floor(tonumber(boxCols.Text) or 40), 12, 80), math.clamp(math.floor(tonumber(boxRows.Text) or 24), 8, 50), math.clamp(tonumber(boxStud.Text) or 0.35, 0.05, 3.0)) end)
-
-checkButton.MouseButton1Click:Connect(function()
-	local tool, endpoint = findBuildingToolAndEndpoint()
-	if tool and endpoint then setupModal.Visible = true
-	else checkButton.Text = tool and "Found, no SyncAPI!" or "No F3X/Fork3X Found"; checkButton.BackgroundColor3 = Color3.fromRGB(170, 50, 50); task.wait(2.5); checkButton.Text = "Check Inventory"; checkButton.BackgroundColor3 = Color3.fromRGB(35, 35, 45) end
-end)
