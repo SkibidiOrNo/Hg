@@ -1080,3 +1080,4 @@ checkButton.MouseButton1Click:Connect(function()
 		checkButton.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
 	end
 end)
+end
