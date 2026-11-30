@@ -1,3 +1,86 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local TextChatService = game:GetService("TextChatService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+local camera = workspace.CurrentCamera
+
+local oldGui = playerGui:FindFirstChild("ToolCheckGui")
+if oldGui then oldGui:Destroy() end
+
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "ToolCheckGui"
+screenGui.ResetOnSpawn = false
+screenGui.IgnoreGuiInset = true
+screenGui.Parent = playerGui
+
+local uiScaleObj = Instance.new("UIScale")
+uiScaleObj.Scale = 1
+uiScaleObj.Parent = screenGui
+local currentGuiPct = 100
+
+local function makeDraggable(dragHandle, targetFrame)
+	local dragging, dragInput, dragStart, startPos
+	dragHandle.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging, dragStart, startPos = true, input.Position, targetFrame.Position
+			input.Changed:Connect(function()
+				if input.UserInputState == Enum.UserInputState.End then dragging = false end
+			end)
+		end
+	end)
+	dragHandle.InputChanged:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then dragInput = input end
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		if input == dragInput and dragging then
+			local delta = (input.Position - dragStart) / uiScaleObj.Scale
+			targetFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+		end
+	end)
+end
+local function makeBtn(parent, text, size, pos, bgColor, textSize)
+	local b = Instance.new("TextButton")
+	b.Size, b.Position, b.BackgroundColor3 = size, pos, bgColor
+	b.TextColor3, b.Font, b.TextSize, b.Text = Color3.new(1, 1, 1), Enum.Font.SourceSansBold, textSize or 13, text
+	b.Parent = parent
+	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
+	return b
+end
+
+local function makeBox(parent, def, pos, size)
+	local tb = Instance.new("TextBox")
+	tb.Size, tb.Position, tb.BackgroundColor3, tb.TextColor3 = size, pos, Color3.fromRGB(16, 18, 24), Color3.new(1, 1, 1)
+	tb.Text, tb.Font, tb.TextSize, tb.Parent = def, Enum.Font.SourceSansBold, 14, parent
+	Instance.new("UICorner", tb).CornerRadius = UDim.new(0, 5)
+	return tb
+end
+
+local mainBar = Instance.new("Frame")
+mainBar.Size, mainBar.Position, mainBar.BackgroundTransparency, mainBar.Parent = UDim2.new(0, 326, 0, 44), UDim2.new(0.5, -163, 1, -130), 1, screenGui
+
+local checkButton = makeBtn(mainBar, "Check Inventory", UDim2.new(0, 165, 0, 44), UDim2.new(0, 0, 0, 0), Color3.fromRGB(35, 35, 45), 18)
+local hideGuiBtn = makeBtn(mainBar, "Hide UI", UDim2.new(0, 68, 0, 44), UDim2.new(0, 170, 0, 0), Color3.fromRGB(55, 55, 70), 14)
+local btnPanelToggle = makeBtn(mainBar, "Menu", UDim2.new(0, 56, 0, 44), UDim2.new(0, 243, 0, 0), Color3.fromRGB(50, 110, 180), 14)
+makeDraggable(checkButton, mainBar)
+
+local setupModal = Instance.new("Frame")
+setupModal.Size, setupModal.Position = UDim2.new(0, 320, 0, 200), UDim2.new(0.5, -160, 0.5, -110)
+setupModal.BackgroundColor3, setupModal.Visible, setupModal.ZIndex, setupModal.Parent = Color3.fromRGB(24, 26, 34), false, 10, screenGui
+Instance.new("UICorner", setupModal).CornerRadius = UDim.new(0, 10)
+
+local setupTitle = Instance.new("TextLabel")
+setupTitle.Size, setupTitle.Position, setupTitle.BackgroundTransparency = UDim2.new(1, -34, 0, 28), UDim2.new(0, 10, 0, 2), 1
+setupTitle.Text, setupTitle.TextColor3, setupTitle.Font, setupTitle.TextSize = "Any Shape: Square / Tall / Wide", Color3.fromRGB(230, 235, 250), Enum.Font.SourceSansBold, 15
+setupTitle.TextXAlignment, setupTitle.ZIndex, setupTitle.Parent = Enum.TextXAlignment.Left, 11, setupModal
+makeDraggable(setupTitle, setupModal)
+
+local closeSetupBtn = makeBtn(setupModal, "X", UDim2.new(0, 24, 0, 24), UDim2.new(1, -28, 0, 4), Color3.fromRGB(175, 50, 50), 13)
+closeSetupBtn.ZIndex = 11
+closeSetupBtn.MouseButton1Click:Connect(function() setupModal.Visible = false end)
 local btnPresetSmall = makeBtn(setupModal, "Square\n32x32 (0.35)", UDim2.new(0, 95, 0, 38), UDim2.new(0, 10, 0, 36), Color3.fromRGB(50, 95, 165), 13)
 local btnPresetClassic = makeBtn(setupModal, "Classic\n40x24 (0.35)", UDim2.new(0, 96, 0, 38), UDim2.new(0, 112, 0, 36), Color3.fromRGB(45, 145, 85), 13)
 local btnPresetLarge = makeBtn(setupModal, "HD Wide\n64x36 (0.22)", UDim2.new(0, 95, 0, 38), UDim2.new(0, 215, 0, 36), Color3.fromRGB(50, 95, 165), 13)
